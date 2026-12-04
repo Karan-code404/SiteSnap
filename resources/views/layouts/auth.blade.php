@@ -121,6 +121,101 @@
                 }
             });
         });
+
+        const emailPattern = /^[^\s@]+@[^\s@]+\.[^\s@]{2,}$/;
+        document.querySelectorAll('input[data-email-check]').forEach(function (input) {
+            const feedback = document.getElementById(input.dataset.emailCheck);
+            if (!feedback) {
+                return;
+            }
+
+            function evaluateEmail() {
+                const value = input.value.trim();
+                if (value === '') {
+                    feedback.hidden = true;
+                    feedback.textContent = '';
+                    feedback.classList.remove('is-valid', 'is-invalid-hint');
+                    return;
+                }
+
+                feedback.hidden = false;
+                if (emailPattern.test(value)) {
+                    feedback.textContent = 'Valid email structure';
+                    feedback.classList.add('is-valid');
+                    feedback.classList.remove('is-invalid-hint');
+                } else {
+                    feedback.textContent = 'Invalid email format (use e.g. name@example.com)';
+                    feedback.classList.add('is-invalid-hint');
+                    feedback.classList.remove('is-valid');
+                }
+            }
+
+            input.addEventListener('input', evaluateEmail);
+            evaluateEmail();
+        });
+
+        document.querySelectorAll('input[data-password-rules]').forEach(function (input) {
+            const list = document.getElementById(input.dataset.passwordRules);
+            if (!list) {
+                return;
+            }
+
+            const confirmInput = document.querySelector('input[data-password-confirm="' + input.id + '"]');
+
+            function updatePasswordMatch() {
+                if (!confirmInput) {
+                    return;
+                }
+                const matchEl = document.getElementById(confirmInput.dataset.matchFeedback);
+                if (!matchEl) {
+                    return;
+                }
+                if (confirmInput.value === '') {
+                    matchEl.hidden = true;
+                    matchEl.textContent = '';
+                    matchEl.classList.remove('is-valid', 'is-invalid-hint');
+                    return;
+                }
+
+                matchEl.hidden = false;
+                if (confirmInput.value === input.value) {
+                    matchEl.textContent = 'Passwords match';
+                    matchEl.classList.add('is-valid');
+                    matchEl.classList.remove('is-invalid-hint');
+                } else {
+                    matchEl.textContent = 'Passwords do not match';
+                    matchEl.classList.add('is-invalid-hint');
+                    matchEl.classList.remove('is-valid');
+                }
+            }
+
+            function evaluatePassword() {
+                const val = input.value;
+                const checks = {
+                    length: val.length >= 8,
+                    upper: /[A-Z]/.test(val),
+                    lower: /[a-z]/.test(val),
+                    special: /[^A-Za-z0-9\s]/.test(val)
+                };
+
+                Object.keys(checks).forEach(function (rule) {
+                    const row = list.querySelector('[data-rule="' + rule + '"]');
+                    if (!row) {
+                        return;
+                    }
+                    row.classList.toggle('is-met', checks[rule]);
+                    row.classList.toggle('is-unmet', val.length > 0 && !checks[rule]);
+                });
+
+                updatePasswordMatch();
+            }
+
+            input.addEventListener('input', evaluatePassword);
+            if (confirmInput) {
+                confirmInput.addEventListener('input', updatePasswordMatch);
+            }
+            evaluatePassword();
+        });
     </script>
 </body>
 </html>

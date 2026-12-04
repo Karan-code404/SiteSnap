@@ -6,6 +6,7 @@ use App\Models\User;
 use Illuminate\Http\RedirectResponse;
 use Illuminate\Http\Request;
 use Illuminate\Support\Facades\Auth;
+use Illuminate\Validation\Rules\Password;
 use Illuminate\View\View;
 
 class AuthController extends Controller
@@ -24,8 +25,10 @@ class AuthController extends Controller
     public function login(Request $request): RedirectResponse
     {
         $credentials = $request->validate([
-            'email' => ['required', 'string', 'email'],
+            'email' => ['required', 'string', 'email', 'regex:/^[^\s@]+@[^\s@]+\.[^\s@]{2,}$/'],
             'password' => ['required', 'string'],
+        ], [
+            'email.regex' => 'Please enter a valid email address (e.g. name@example.com).',
         ]);
 
         if (Auth::attempt($credentials, $request->boolean('remember'))) {
@@ -56,8 +59,12 @@ class AuthController extends Controller
     {
         $validated = $request->validate([
             'name' => ['required', 'string', 'max:255'],
-            'email' => ['required', 'string', 'email', 'max:255', 'unique:users,email'],
-            'password' => ['required', 'string', 'min:8', 'confirmed'],
+            'email' => ['required', 'string', 'email', 'regex:/^[^\s@]+@[^\s@]+\.[^\s@]{2,}$/', 'max:255', 'unique:users,email'],
+            'password' => ['required', 'string', Password::min(8)->mixedCase()->symbols(), 'confirmed'],
+        ], [
+            'email.regex' => 'Please enter a valid email address (e.g. name@example.com).',
+            'password.mixed' => 'Password must contain at least one uppercase letter and one lowercase letter.',
+            'password.symbols' => 'Password must contain at least one special character (e.g. !@#$%).',
         ]);
 
         $user = User::create([

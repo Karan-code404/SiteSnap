@@ -168,4 +168,61 @@ class StageEightAuthAndSaasUiTest extends TestCase
         $dashboard->assertStatus(200);
         $dashboard->assertDontSee('Owner Shop');
     }
+
+    public function test_email_structure_and_password_complexity_rules_are_enforced_and_rendered(): void
+    {
+        $login = $this->get(route('login'));
+        $login->assertStatus(200);
+        $login->assertSee('data-email-check="email-feedback"', false);
+
+        $register = $this->get(route('register'));
+        $register->assertStatus(200);
+        $register->assertSee('data-email-check="email-feedback"', false);
+        $register->assertSee('At least 8 characters');
+        $register->assertSee('At least 1 uppercase letter (A-Z)');
+        $register->assertSee('At least 1 lowercase letter (a-z)');
+        $register->assertSee('At least 1 special character (!@#$%...)');
+
+        // Reject email without domain TLD
+        $this->post(route('register.store'), [
+            'name' => 'Test User',
+            'email' => 'user@nodomain',
+            'password' => 'ValidPass!',
+            'password_confirmation' => 'ValidPass!',
+        ])->assertSessionHasErrors('email');
+
+        // Reject missing uppercase
+        $this->post(route('register.store'), [
+            'name' => 'Test User',
+            'email' => 'test1@example.com',
+            'password' => 'lowercase!',
+            'password_confirmation' => 'lowercase!',
+        ])->assertSessionHasErrors('password');
+
+        // Reject missing lowercase
+        $this->post(route('register.store'), [
+            'name' => 'Test User',
+            'email' => 'test2@example.com',
+            'password' => 'UPPERCASE!',
+            'password_confirmation' => 'UPPERCASE!',
+        ])->assertSessionHasErrors('password');
+
+        // Reject missing special character
+        $this->post(route('register.store'), [
+            'name' => 'Test User',
+            'email' => 'test3@example.com',
+            'password' => 'Password123',
+            'password_confirmation' => 'Password123',
+        ])->assertSessionHasErrors('password');
+
+        // Accept valid email and password meeting all criteria
+        $this->post(route('register.store'), [
+            'name' => 'Valid User',
+            'email' => 'valid@example.com',
+            'password' => 'ValidPass!',
+            'password_confirmation' => 'ValidPass!',
+        ])->assertRedirect(route('home'));
+
+        $this->assertAuthenticated();
+    }
 }

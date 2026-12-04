@@ -1576,6 +1576,65 @@ textarea.form-control {
     outline-offset: 1px;
 }
 
+.live-feedback {
+    margin: 0.375rem 0 0;
+    font-size: 0.8125rem;
+    font-weight: 500;
+}
+
+.live-feedback.is-valid {
+    color: var(--color-success);
+}
+
+.live-feedback.is-invalid-hint {
+    color: var(--color-error);
+}
+
+.password-checklist {
+    list-style: none;
+    margin: 0.625rem 0 0;
+    padding: 0.625rem 0.75rem;
+    background-color: var(--color-surface);
+    border: 1px solid var(--color-border);
+    border-radius: var(--radius-md);
+    display: flex;
+    flex-direction: column;
+    gap: 0.3125rem;
+}
+
+.password-checklist li {
+    display: flex;
+    align-items: center;
+    gap: 0.5rem;
+    font-size: 0.8125rem;
+    color: var(--color-text-muted);
+}
+
+.password-checklist li .rule-dot {
+    width: 0.5rem;
+    height: 0.5rem;
+    border-radius: 9999px;
+    background-color: var(--color-border);
+    flex: 0 0 0.5rem;
+}
+
+.password-checklist li.is-met {
+    color: var(--color-success);
+    font-weight: 500;
+}
+
+.password-checklist li.is-met .rule-dot {
+    background-color: var(--color-success);
+}
+
+.password-checklist li.is-unmet {
+    color: var(--color-error);
+}
+
+.password-checklist li.is-unmet .rule-dot {
+    background-color: var(--color-error);
+}
+
 /* Dashboard Summary & Business Card Grid */
 .dashboard-header {
     display: flex;

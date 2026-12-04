@@ -32,9 +32,11 @@
                 value="{{ old('email') }}"
                 class="form-control @error('email') is-invalid @enderror"
                 placeholder="you@example.com"
+                data-email-check="email-feedback"
                 required
                 autofocus
             >
+            <p id="email-feedback" class="live-feedback" aria-live="polite" hidden></p>
             @error('email')
                 <p class="field-error">{{ $message }}</p>
             @enderror

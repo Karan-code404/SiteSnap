@@ -49,8 +49,10 @@
                 value="{{ old('email') }}"
                 class="form-control @error('email') is-invalid @enderror"
                 placeholder="you@example.com"
+                data-email-check="email-feedback"
                 required
             >
+            <p id="email-feedback" class="live-feedback" aria-live="polite" hidden></p>
             @error('email')
                 <p class="field-error">{{ $message }}</p>
             @enderror
@@ -65,10 +67,29 @@
                     name="password"
                     class="form-control @error('password') is-invalid @enderror"
                     placeholder="Minimum 8 characters"
+                    data-password-rules="password-checklist"
                     required
                 >
                 @include('auth.partials.password-toggle', ['target' => 'password'])
             </div>
+            <ul id="password-checklist" class="password-checklist" aria-live="polite">
+                <li data-rule="length">
+                    <span class="rule-dot" aria-hidden="true"></span>
+                    <span>At least 8 characters</span>
+                </li>
+                <li data-rule="upper">
+                    <span class="rule-dot" aria-hidden="true"></span>
+                    <span>At least 1 uppercase letter (A-Z)</span>
+                </li>
+                <li data-rule="lower">
+                    <span class="rule-dot" aria-hidden="true"></span>
+                    <span>At least 1 lowercase letter (a-z)</span>
+                </li>
+                <li data-rule="special">
+                    <span class="rule-dot" aria-hidden="true"></span>
+                    <span>At least 1 special character (!@#$%...)</span>
+                </li>
+            </ul>
             @error('password')
                 <p class="field-error">{{ $message }}</p>
             @enderror
@@ -83,10 +104,13 @@
                     name="password_confirmation"
                     class="form-control"
                     placeholder="Re-enter your password"
+                    data-password-confirm="password"
+                    data-match-feedback="password-match-feedback"
                     required
                 >
                 @include('auth.partials.password-toggle', ['target' => 'password_confirmation'])
             </div>
+            <p id="password-match-feedback" class="live-feedback" aria-live="polite" hidden></p>
         </div>
 
         <button type="submit" class="btn btn-primary btn-block">Create Account</button>
