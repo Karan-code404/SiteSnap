@@ -15,3 +15,9 @@ Route::get('/businesses/{business}/verify', [BusinessController::class, 'showVer
 Route::post('/businesses/{business}/verify', [BusinessController::class, 'verify'])->name('businesses.verify.store');
 Route::post('/businesses/{business}/generate', [WebsiteController::class, 'generate'])->name('businesses.generate');
 Route::get('/businesses/{business}/editor', [WebsiteController::class, 'editor'])->name('businesses.editor');
+Route::patch('/businesses/{business}/sections/{section}', [WebsiteController::class, 'updateSection'])->name('businesses.sections.update');
+Route::post('/businesses/{business}/sections/{section}/regenerate', [WebsiteController::class, 'regenerateSection'])->name('businesses.sections.regenerate');
+Route::post('/businesses/{business}/publish', [WebsiteController::class, 'publish'])->name('businesses.publish');
+Route::post('/businesses/{business}/unpublish', [WebsiteController::class, 'unpublish'])->name('businesses.unpublish');
+
+Route::get('/site/{slug}', [WebsiteController::class, 'publicSite'])->name('site.public');

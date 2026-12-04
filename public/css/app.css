@@ -1133,6 +1133,98 @@ textarea.form-control {
     gap: 0.75rem;
 }
 
+.btn-xs {
+    padding: 0.25rem 0.625rem;
+    font-size: 0.75rem;
+}
+
+.publish-inline-form {
+    display: flex;
+    align-items: center;
+    flex-wrap: wrap;
+    gap: 0.5rem;
+}
+
+.publish-slug-input {
+    width: 190px;
+    padding: 0.375rem 0.625rem;
+    font-size: 0.8125rem;
+}
+
+.published-banner {
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    flex-wrap: wrap;
+    gap: 1rem;
+}
+
+.section-control-wrap {
+    background-color: #F8FAFC;
+    border-top: 1px solid #E2E8F0;
+    border-bottom: 1px solid #E2E8F0;
+    padding: 0.5rem 1.75rem;
+}
+
+.section-control-bar {
+    max-width: 920px;
+    margin: 0 auto;
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    flex-wrap: wrap;
+    gap: 0.5rem;
+}
+
+.section-control-label,
+.section-control-actions {
+    display: flex;
+    align-items: center;
+    gap: 0.5rem;
+}
+
+.section-inline-panel {
+    max-width: 920px;
+    margin: 0.75rem auto 0.375rem;
+    background-color: #FFFFFF;
+    border: 1px solid #E2E8F0;
+    border-radius: var(--radius-md);
+    padding: 1rem 1.125rem;
+}
+
+.regen-inline-row {
+    display: flex;
+    align-items: center;
+    flex-wrap: wrap;
+    gap: 0.5rem;
+}
+
+.regen-inline-row .form-control {
+    flex: 1 1 260px;
+}
+
+.service-edit-list {
+    display: flex;
+    flex-direction: column;
+    gap: 0.5rem;
+}
+
+.service-edit-row {
+    display: grid;
+    grid-template-columns: 1.4fr 0.9fr 1.6fr auto;
+    gap: 0.5rem;
+    align-items: center;
+}
+
+.editor-section-empty-note {
+    padding: 1rem 1.75rem;
+    font-size: 0.8125rem;
+    color: var(--color-text-muted);
+    background-color: #FFFFFF;
+    border-bottom: 1px solid #E2E8F0;
+    text-align: center;
+}
+
 @media (max-width: 860px) {
     .app-shell {
         flex-direction: column;
@@ -1179,8 +1271,13 @@ textarea.form-control {
     .facts-list,
     .gen-highlights,
     .gen-services-grid,
-    .gen-contact-grid {
+    .gen-contact-grid,
+    .service-edit-row {
         grid-template-columns: 1fr;
+    }
+
+    .publish-slug-input {
+        width: 100%;
     }
 
     .gen-hero h1 {

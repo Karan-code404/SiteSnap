@@ -123,6 +123,19 @@
                 const isOpen = sidebar.classList.toggle('is-open');
                 toggle.setAttribute('aria-expanded', isOpen ? 'true' : 'false');
             });
+
+            document.querySelectorAll('form.js-loading-form').forEach(function (form) {
+                form.addEventListener('submit', function () {
+                    const submitBtn = form.querySelector('button[type="submit"]');
+                    if (!submitBtn) {
+                        return;
+                    }
+                    submitBtn.disabled = true;
+                    if (form.dataset.loadingText) {
+                        submitBtn.textContent = form.dataset.loadingText;
+                    }
+                });
+            });
         })();
     </script>
     @stack('scripts')

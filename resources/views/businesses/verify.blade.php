@@ -77,7 +77,7 @@
     </section>
 
     @if ($hasPendingItems)
-        <form action="{{ route('businesses.verify.store', $business) }}" method="POST" style="margin-top: 1.5rem;">
+        <form action="{{ route('businesses.verify.store', $business) }}" method="POST" style="margin-top: 1.5rem;" class="js-loading-form" data-loading-text="Saving facts...">
             @csrf
 
             @if (! empty($possibleMatches))

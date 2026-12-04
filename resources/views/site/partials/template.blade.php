@@ -3,11 +3,19 @@
         ? $sections->keyBy('section_key')
         : collect($sections)->keyBy('section_key');
 
-    $hero = $byKey->get(\App\Models\WebsiteSection::SECTION_HERO)?->content ?? [];
-    $about = $byKey->get(\App\Models\WebsiteSection::SECTION_ABOUT)?->content ?? [];
-    $services = $byKey->get(\App\Models\WebsiteSection::SECTION_SERVICES)?->content ?? [];
-    $gallery = $byKey->get(\App\Models\WebsiteSection::SECTION_GALLERY)?->content ?? [];
-    $contact = $byKey->get(\App\Models\WebsiteSection::SECTION_CONTACT)?->content ?? [];
+    $isEditable = ! empty($editable);
+
+    $heroSection = $byKey->get(\App\Models\WebsiteSection::SECTION_HERO);
+    $aboutSection = $byKey->get(\App\Models\WebsiteSection::SECTION_ABOUT);
+    $servicesSection = $byKey->get(\App\Models\WebsiteSection::SECTION_SERVICES);
+    $gallerySection = $byKey->get(\App\Models\WebsiteSection::SECTION_GALLERY);
+    $contactSection = $byKey->get(\App\Models\WebsiteSection::SECTION_CONTACT);
+
+    $hero = $heroSection?->content ?? [];
+    $about = $aboutSection?->content ?? [];
+    $services = $servicesSection?->content ?? [];
+    $gallery = $gallerySection?->content ?? [];
+    $contact = $contactSection?->content ?? [];
 
     $aboutHighlights = array_values(array_filter($about['highlights'] ?? [], fn ($item) => is_string($item) && trim($item) !== ''));
     $hasAbout = ! empty($about['story']) || ! empty($aboutHighlights);
@@ -57,6 +65,9 @@
         </div>
     </header>
 
+    @if ($isEditable && $heroSection)
+        @include('businesses.partials.section-controls', ['business' => $business, 'section' => $heroSection])
+    @endif
     <section class="gen-band gen-hero">
         <div class="gen-container">
             @if (! empty($business->city))
@@ -72,6 +83,9 @@
         </div>
     </section>
 
+    @if ($isEditable && $aboutSection)
+        @include('businesses.partials.section-controls', ['business' => $business, 'section' => $aboutSection])
+    @endif
     @if ($hasAbout)
         <section id="about" class="gen-band gen-band-alt">
             <div class="gen-container">
@@ -88,8 +102,13 @@
                 @endif
             </div>
         </section>
+    @elseif ($isEditable && $aboutSection)
+        <div class="editor-section-empty-note">About section is currently hidden on the live site because no story or highlights are set.</div>
     @endif
 
+    @if ($isEditable && $servicesSection)
+        @include('businesses.partials.section-controls', ['business' => $business, 'section' => $servicesSection])
+    @endif
     @if ($hasServices)
         <section id="services" class="gen-band {{ $hasAbout ? '' : 'gen-band-alt' }}">
             <div class="gen-container">
@@ -111,8 +130,13 @@
                 </div>
             </div>
         </section>
+    @elseif ($isEditable && $servicesSection)
+        <div class="editor-section-empty-note">Services section is currently hidden on the live site because no service items are listed.</div>
     @endif
 
+    @if ($isEditable && $gallerySection)
+        @include('businesses.partials.section-controls', ['business' => $business, 'section' => $gallerySection])
+    @endif
     @if ($hasGallery)
         <section id="gallery" class="gen-band gen-band-alt">
             <div class="gen-container">
@@ -133,8 +157,13 @@
                 </div>
             </div>
         </section>
+    @elseif ($isEditable && $gallerySection)
+        <div class="editor-section-empty-note">Gallery section is hidden on the live site because no photos were uploaded.</div>
     @endif
 
+    @if ($isEditable && $contactSection)
+        @include('businesses.partials.section-controls', ['business' => $business, 'section' => $contactSection])
+    @endif
     @if ($hasContact)
         <section id="contact" class="gen-band">
             <div class="gen-container">
@@ -185,6 +214,8 @@
                 </div>
             </div>
         </section>
+    @elseif ($isEditable && $contactSection)
+        <div class="editor-section-empty-note">Contact section is hidden on the live site because no contact details are set.</div>
     @endif
 
     <footer class="gen-footer">

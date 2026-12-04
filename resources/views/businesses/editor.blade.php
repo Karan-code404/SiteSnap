@@ -15,35 +15,85 @@
         </div>
     @endif
 
+    @if ($errors->any())
+        <div class="alert-error" role="alert">
+            <strong>Please review your changes:</strong>
+            <ul>
+                @foreach ($errors->all() as $error)
+                    <li>{{ $error }}</li>
+                @endforeach
+            </ul>
+        </div>
+    @endif
+
     <div class="editor-toolbar">
         <div class="editor-toolbar-meta">
             <div>
                 <span class="eyebrow" style="margin-bottom: 0.125rem;">Step 4 &middot; Website Editor &amp; Preview</span>
                 <div class="actions-row" style="gap: 0.5rem;">
                     <strong style="font-size: 1.0625rem;">{{ $business->name }}</strong>
-                    <span class="badge badge-sky">{{ str_replace('_', ' ', ucfirst($business->status)) }}</span>
+                    <span class="badge {{ $business->is_published ? 'badge-success' : 'badge-sky' }}">
+                        {{ $business->is_published ? 'Published' : str_replace('_', ' ', ucfirst($business->status)) }}
+                    </span>
                 </div>
             </div>
         </div>
 
         <div class="editor-toolbar-actions">
-            <button type="button" class="btn btn-secondary btn-sm" disabled title="Coming in Stage 6">
-                Edit Section
-            </button>
-            <button type="button" class="btn btn-secondary btn-sm" disabled title="Coming in Stage 6">
-                Regenerate Section
-            </button>
             <form action="{{ route('businesses.generate', $business) }}" method="POST" id="regenerate-site-form">
                 @csrf
                 <button type="submit" class="btn btn-secondary btn-sm" id="regenerate-site-btn">
                     Regenerate Full Site
                 </button>
             </form>
-            <button type="button" class="btn btn-primary btn-sm" disabled title="Coming in Stage 6">
-                Publish Website
-            </button>
+
+            @if ($business->is_published)
+                <form action="{{ route('businesses.unpublish', $business) }}" method="POST" class="js-submit-loading" data-loading-text="Unpublishing...">
+                    @csrf
+                    <button type="submit" class="btn btn-secondary btn-sm">
+                        Unpublish
+                    </button>
+                </form>
+            @else
+                <form action="{{ route('businesses.publish', $business) }}" method="POST" class="publish-inline-form js-submit-loading" data-loading-text="Publishing...">
+                    @csrf
+                    <input
+                        type="text"
+                        name="slug"
+                        value="{{ old('slug', $business->slug) }}"
+                        class="form-control publish-slug-input"
+                        placeholder="custom-url-slug"
+                        aria-label="Custom public URL slug"
+                    >
+                    <button type="submit" class="btn btn-primary btn-sm">
+                        Publish Website
+                    </button>
+                </form>
+            @endif
         </div>
     </div>
+
+    @if ($business->is_published && $business->slug)
+        @php
+            $publicUrl = route('site.public', $business->slug);
+        @endphp
+        <div class="alert-info published-banner">
+            <div>
+                <strong>Live Public Website:</strong>
+                <a href="{{ $publicUrl }}" target="_blank" rel="noopener noreferrer" id="public-site-link">
+                    {{ $publicUrl }}
+                </a>
+            </div>
+            <div class="actions-row">
+                <a href="{{ $publicUrl }}" target="_blank" rel="noopener noreferrer" class="btn btn-secondary btn-sm">
+                    Open Site
+                </a>
+                <button type="button" class="btn btn-primary btn-sm" id="copy-public-link-btn" data-url="{{ $publicUrl }}">
+                    Copy Link
+                </button>
+            </div>
+        </div>
+    @endif
 
     @if ($sections->isEmpty())
         <section class="card">
@@ -67,15 +117,16 @@
                     <span></span>
                 </div>
                 <div class="preview-browser-url">
-                    {{ url('/site/' . $business->slug) }}
+                    {{ route('site.public', $business->slug ?: 'preview') }}
                 </div>
-                <span class="badge">Preview</span>
+                <span class="badge">{{ $business->is_published ? 'Live' : 'Draft Preview' }}</span>
             </div>
 
             @include('site.partials.template', [
                 'business' => $business,
                 'sections' => $sections,
                 'photos' => $photos,
+                'editable' => true,
             ])
         </div>
     @endif
@@ -98,6 +149,102 @@
                     btn.textContent = pair[2];
                 });
             });
+
+            document.querySelectorAll('.js-submit-loading').forEach(function (form) {
+                form.addEventListener('submit', function () {
+                    const btn = form.querySelector('button[type="submit"]');
+                    if (btn) {
+                        btn.disabled = true;
+                        btn.textContent = form.dataset.loadingText || 'Working...';
+                    }
+                });
+            });
+
+            document.querySelectorAll('.js-regen-section-form').forEach(function (form) {
+                form.addEventListener('submit', function () {
+                    const btn = form.querySelector('.js-regen-section-btn');
+                    if (btn) {
+                        btn.disabled = true;
+                        btn.textContent = 'Regenerating...';
+                    }
+                });
+            });
+
+            document.querySelectorAll('.js-toggle-panel').forEach(function (button) {
+                button.addEventListener('click', function () {
+                    const target = document.getElementById(button.dataset.target);
+                    const sibling = document.getElementById(button.dataset.sibling);
+                    if (sibling) {
+                        sibling.hidden = true;
+                    }
+                    if (target) {
+                        target.hidden = !target.hidden;
+                    }
+                });
+            });
+
+            document.querySelectorAll('.js-close-panel').forEach(function (button) {
+                button.addEventListener('click', function () {
+                    const target = document.getElementById(button.dataset.target);
+                    if (target) {
+                        target.hidden = true;
+                    }
+                });
+            });
+
+            document.querySelectorAll('.js-add-service-row').forEach(function (button) {
+                button.addEventListener('click', function () {
+                    const container = document.getElementById(button.dataset.container);
+                    if (!container) {
+                        return;
+                    }
+
+                    const index = Date.now() + '-' + Math.floor(Math.random() * 1000);
+                    const row = document.createElement('div');
+                    row.className = 'service-edit-row';
+                    row.innerHTML =
+                        '<input type="text" name="items[' + index + '][name]" class="form-control" placeholder="Item / service name" required>' +
+                        '<input type="text" name="items[' + index + '][price]" class="form-control" placeholder="Price (optional)">' +
+                        '<input type="text" name="items[' + index + '][description]" class="form-control" placeholder="Description (optional)">' +
+                        '<button type="button" class="btn btn-secondary btn-xs js-remove-service-row">Remove</button>';
+                    container.appendChild(row);
+                });
+            });
+
+            document.addEventListener('click', function (event) {
+                if (event.target && event.target.classList.contains('js-remove-service-row')) {
+                    const row = event.target.closest('.service-edit-row');
+                    if (row) {
+                        row.remove();
+                    }
+                }
+            });
+
+            const copyBtn = document.getElementById('copy-public-link-btn');
+            if (copyBtn) {
+                copyBtn.addEventListener('click', function () {
+                    const url = copyBtn.dataset.url || '';
+                    if (navigator.clipboard && navigator.clipboard.writeText) {
+                        navigator.clipboard.writeText(url).then(function () {
+                            copyBtn.textContent = 'Copied!';
+                            setTimeout(function () {
+                                copyBtn.textContent = 'Copy Link';
+                            }, 1800);
+                        });
+                    } else {
+                        const input = document.createElement('input');
+                        input.value = url;
+                        document.body.appendChild(input);
+                        input.select();
+                        document.execCommand('copy');
+                        document.body.removeChild(input);
+                        copyBtn.textContent = 'Copied!';
+                        setTimeout(function () {
+                            copyBtn.textContent = 'Copy Link';
+                        }, 1800);
+                    }
+                });
+            }
         })();
     </script>
 @endpush

@@ -26,7 +26,7 @@ class BusinessController extends Controller
     public function index(): View
     {
         $businesses = Business::query()
-            ->withCount('assets')
+            ->withCount(['assets', 'sections'])
             ->latest()
             ->get();
 

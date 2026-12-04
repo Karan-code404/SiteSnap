@@ -74,7 +74,7 @@
                     Reads PDFs, TXT/CSV price lists, and public web pages. Blocked social links fall back to manual paste below.
                 </div>
             </div>
-            <form action="{{ route('businesses.extract', $business) }}" method="POST">
+            <form action="{{ route('businesses.extract', $business) }}" method="POST" class="js-loading-form" data-loading-text="Extracting sources...">
                 @csrf
                 <button type="submit" class="btn {{ $hasRunExtraction ? 'btn-secondary' : 'btn-primary' }}">
                     {{ $hasRunExtraction ? 'Re-run Source Extraction' : 'Extract Text & Scan Links' }}
@@ -258,7 +258,7 @@
 
         <div class="actions-row" style="justify-content: space-between;">
             <div class="actions-row">
-                <form action="{{ route('businesses.analyze', $business) }}" method="POST" id="analyze-form">
+                <form action="{{ route('businesses.analyze', $business) }}" method="POST" id="analyze-form" class="js-loading-form" data-loading-text="Analyzing sources &amp; searching web...">
                     @csrf
                     <button type="submit" class="btn btn-primary" id="analyze-submit-btn">
                         Next: Analyze with AI &amp; Check Conflicts
@@ -275,20 +275,3 @@
         </div>
     </section>
 @endsection
-
-@push('scripts')
-    <script>
-        (function () {
-            const form = document.getElementById('analyze-form');
-            const btn = document.getElementById('analyze-submit-btn');
-            if (!form || !btn) {
-                return;
-            }
-
-            form.addEventListener('submit', function () {
-                btn.disabled = true;
-                btn.textContent = 'Analyzing sources & searching web...';
-            });
-        })();
-    </script>
-@endpush

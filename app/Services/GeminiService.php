@@ -67,13 +67,7 @@ class GeminiService
     {
         ['api_key' => $apiKey, 'model' => $model] = $this->resolveApiConfig();
 
-        $verified = is_array($business->verified_data) ? $business->verified_data : [];
-        if (empty($verified['business_name'])) {
-            $verified['business_name'] = $business->name;
-        }
-        if (empty($verified['city'])) {
-            $verified['city'] = $business->city;
-        }
+        $verified = $this->verifiedFactsWithDefaults($business);
 
         $photos = $business->assets()
             ->where('type', BusinessAsset::TYPE_PHOTO)
@@ -167,6 +161,108 @@ PROMPT;
 
             return $business->sections()->get();
         });
+    }
+
+    /**
+     * Regenerate a single WebsiteSection using verified_data, current content, and an optional user instruction.
+     */
+    public function regenerateSection(
+        Business $business,
+        WebsiteSection $section,
+        ?string $instruction = null,
+    ): WebsiteSection {
+        ['api_key' => $apiKey, 'model' => $model] = $this->resolveApiConfig();
+
+        $verified = $this->verifiedFactsWithDefaults($business);
+        $sectionKey = $section->section_key;
+        $schemaExample = $this->sectionSchemaDescription($sectionKey);
+
+        $systemPrompt = <<<PROMPT
+You are an editorial website copywriter for SiteSnap regenerating ONLY the "{$sectionKey}" section.
+GOLDEN RULE: NEVER invent new facts, prices, phone numbers, addresses, opening hours, reviews, or services that are not in verified_facts. If a detail is null or missing in verified_facts, leave that field null/empty in JSON.
+
+Return ONLY valid JSON (no markdown, no explanation) matching this exact schema for "{$sectionKey}":
+{$schemaExample}
+PROMPT;
+
+        $userPayload = [
+            'verified_facts' => $verified,
+            'section_key' => $sectionKey,
+            'current_content' => $section->content ?? [],
+            'instruction' => $this->nullableString($instruction),
+        ];
+
+        $inputJson = json_encode($userPayload, JSON_UNESCAPED_SLASHES | JSON_UNESCAPED_UNICODE | JSON_PRETTY_PRINT);
+
+        $payload = [
+            'systemInstruction' => [
+                'parts' => [
+                    ['text' => $systemPrompt],
+                ],
+            ],
+            'contents' => [
+                [
+                    'role' => 'user',
+                    'parts' => [
+                        ['text' => "Regenerate this section strictly from verified facts:\n{$inputJson}"],
+                    ],
+                ],
+            ],
+            'generationConfig' => [
+                'responseMimeType' => 'application/json',
+                'temperature' => 0.25,
+            ],
+        ];
+
+        $responseData = $this->callGemini($model, $apiKey, $payload);
+        $rawJson = $this->extractResponseText($responseData);
+        $decoded = $this->decodeStrictJson($rawJson);
+
+        if (isset($decoded[$sectionKey]) && is_array($decoded[$sectionKey])) {
+            $decoded = $decoded[$sectionKey];
+        }
+
+        $normalized = $this->normalizeSingleSection($sectionKey, $decoded, $verified, $business);
+
+        $section->update([
+            'title' => $normalized['title'],
+            'content' => $normalized['content'],
+        ]);
+
+        return $section->fresh() ?? $section;
+    }
+
+    /**
+     * Return verified_data merged with safe business_name and city defaults.
+     *
+     * @return array<string, mixed>
+     */
+    private function verifiedFactsWithDefaults(Business $business): array
+    {
+        $verified = is_array($business->verified_data) ? $business->verified_data : [];
+        if (empty($verified['business_name'])) {
+            $verified['business_name'] = $business->name;
+        }
+        if (empty($verified['city'])) {
+            $verified['city'] = $business->city;
+        }
+
+        return $verified;
+    }
+
+    /**
+     * Return the JSON schema description for a single section key.
+     */
+    private function sectionSchemaDescription(string $sectionKey): string
+    {
+        return match ($sectionKey) {
+            WebsiteSection::SECTION_HERO => '{"headline": "string", "subheadline": "string or null", "cta_text": "string or null"}',
+            WebsiteSection::SECTION_ABOUT => '{"heading": "string", "story": "string or null", "highlights": ["string"]}',
+            WebsiteSection::SECTION_SERVICES => '{"heading": "string", "items": [{"name": "string", "price": "string or null", "description": "string or null"}]}',
+            WebsiteSection::SECTION_GALLERY => '{"heading": "string", "caption": "string or null"}',
+            WebsiteSection::SECTION_CONTACT => '{"heading": "string", "phone": "string or null", "email": "string or null", "address": "string or null", "hours": "string or null", "social_links": ["string"]}',
+            default => '{}',
+        };
     }
 
     /**
@@ -637,94 +733,120 @@ PROMPT;
      */
     private function normalizeSectionsPayload(array $decoded, array $verified, Business $business): array
     {
-        $rawHero = is_array($decoded['hero'] ?? null) ? $decoded['hero'] : [];
-        $heroContent = [
-            'headline' => $this->nullableString($rawHero['headline'] ?? null)
-                ?? $this->nullableString($verified['business_name'] ?? null)
-                ?? $business->name,
-            'subheadline' => $this->nullableString($rawHero['subheadline'] ?? null)
-                ?? $this->nullableString($verified['tagline'] ?? null),
-            'cta_text' => $this->nullableString($rawHero['cta_text'] ?? null),
+        $orderedKeys = [
+            WebsiteSection::SECTION_HERO => 1,
+            WebsiteSection::SECTION_ABOUT => 2,
+            WebsiteSection::SECTION_SERVICES => 3,
+            WebsiteSection::SECTION_GALLERY => 4,
+            WebsiteSection::SECTION_CONTACT => 5,
         ];
 
-        $rawAbout = is_array($decoded['about'] ?? null) ? $decoded['about'] : [];
-        $highlights = [];
-        foreach ($rawAbout['highlights'] ?? [] as $highlight) {
-            if (is_string($highlight) && trim($highlight) !== '') {
-                $highlights[] = trim($highlight);
-            }
+        $sections = [];
+
+        foreach ($orderedKeys as $sectionKey => $sortOrder) {
+            $rawSection = is_array($decoded[$sectionKey] ?? null) ? $decoded[$sectionKey] : [];
+            $normalized = $this->normalizeSingleSection($sectionKey, $rawSection, $verified, $business);
+
+            $sections[] = [
+                'section_key' => $sectionKey,
+                'title' => $normalized['title'],
+                'content' => $normalized['content'],
+                'sort_order' => $sortOrder,
+            ];
         }
-        $aboutHeading = $this->nullableString($rawAbout['heading'] ?? null) ?? "About {$business->name}";
-        $aboutContent = [
-            'heading' => $aboutHeading,
-            'story' => $this->nullableString($rawAbout['story'] ?? null)
-                ?? $this->nullableString($verified['description'] ?? null),
-            'highlights' => $highlights,
-        ];
 
-        $rawServices = is_array($decoded['services'] ?? null) ? $decoded['services'] : [];
-        $verifiedServices = is_array($verified['services'] ?? null) ? $verified['services'] : [];
-        $serviceItems = $this->reconcileGeneratedServices($rawServices['items'] ?? [], $verifiedServices);
-        $servicesHeading = $this->nullableString($rawServices['heading'] ?? null) ?? 'Services & Offerings';
-        $servicesContent = [
-            'heading' => $servicesHeading,
-            'items' => $serviceItems,
-        ];
+        return $sections;
+    }
 
-        $rawGallery = is_array($decoded['gallery'] ?? null) ? $decoded['gallery'] : [];
-        $galleryHeading = $this->nullableString($rawGallery['heading'] ?? null) ?? 'Gallery';
-        $galleryContent = [
-            'heading' => $galleryHeading,
-            'caption' => $this->nullableString($rawGallery['caption'] ?? null),
-        ];
+    /**
+     * Normalize a single section JSON payload and enforce Golden Rule grounding against verified_data.
+     *
+     * @param  array<string, mixed>  $rawSection
+     * @param  array<string, mixed>  $verified
+     * @return array{title: string, content: array<string, mixed>}
+     */
+    private function normalizeSingleSection(
+        string $sectionKey,
+        array $rawSection,
+        array $verified,
+        Business $business,
+    ): array {
+        if ($sectionKey === WebsiteSection::SECTION_HERO) {
+            return [
+                'title' => 'Hero',
+                'content' => [
+                    'headline' => $this->nullableString($rawSection['headline'] ?? null)
+                        ?? $this->nullableString($verified['business_name'] ?? null)
+                        ?? $business->name,
+                    'subheadline' => $this->nullableString($rawSection['subheadline'] ?? null)
+                        ?? $this->nullableString($verified['tagline'] ?? null),
+                    'cta_text' => $this->nullableString($rawSection['cta_text'] ?? null),
+                ],
+            ];
+        }
 
-        $rawContact = is_array($decoded['contact'] ?? null) ? $decoded['contact'] : [];
+        if ($sectionKey === WebsiteSection::SECTION_ABOUT) {
+            $highlights = [];
+            foreach ($rawSection['highlights'] ?? [] as $highlight) {
+                if (is_string($highlight) && trim($highlight) !== '') {
+                    $highlights[] = trim($highlight);
+                }
+            }
+            $heading = $this->nullableString($rawSection['heading'] ?? null) ?? "About {$business->name}";
+
+            return [
+                'title' => $heading,
+                'content' => [
+                    'heading' => $heading,
+                    'story' => $this->nullableString($rawSection['story'] ?? null)
+                        ?? $this->nullableString($verified['description'] ?? null),
+                    'highlights' => $highlights,
+                ],
+            ];
+        }
+
+        if ($sectionKey === WebsiteSection::SECTION_SERVICES) {
+            $verifiedServices = is_array($verified['services'] ?? null) ? $verified['services'] : [];
+            $heading = $this->nullableString($rawSection['heading'] ?? null) ?? 'Services & Offerings';
+
+            return [
+                'title' => $heading,
+                'content' => [
+                    'heading' => $heading,
+                    'items' => $this->reconcileGeneratedServices($rawSection['items'] ?? [], $verifiedServices),
+                ],
+            ];
+        }
+
+        if ($sectionKey === WebsiteSection::SECTION_GALLERY) {
+            $heading = $this->nullableString($rawSection['heading'] ?? null) ?? 'Gallery';
+
+            return [
+                'title' => $heading,
+                'content' => [
+                    'heading' => $heading,
+                    'caption' => $this->nullableString($rawSection['caption'] ?? null),
+                ],
+            ];
+        }
+
         $verifiedSocials = [];
         foreach ($verified['social_links'] ?? [] as $link) {
             if (is_string($link) && trim($link) !== '') {
                 $verifiedSocials[] = trim($link);
             }
         }
-        $contactHeading = $this->nullableString($rawContact['heading'] ?? null) ?? 'Contact & Hours';
-        $contactContent = [
-            'heading' => $contactHeading,
-            'phone' => $this->nullableString($verified['phone'] ?? null),
-            'email' => $this->nullableString($verified['email'] ?? null),
-            'address' => $this->nullableString($verified['address'] ?? null),
-            'hours' => $this->nullableString($verified['hours'] ?? null),
-            'social_links' => array_values(array_unique($verifiedSocials)),
-        ];
+        $contactHeading = $this->nullableString($rawSection['heading'] ?? null) ?? 'Contact & Hours';
 
         return [
-            [
-                'section_key' => WebsiteSection::SECTION_HERO,
-                'title' => 'Hero',
-                'content' => $heroContent,
-                'sort_order' => 1,
-            ],
-            [
-                'section_key' => WebsiteSection::SECTION_ABOUT,
-                'title' => $aboutHeading,
-                'content' => $aboutContent,
-                'sort_order' => 2,
-            ],
-            [
-                'section_key' => WebsiteSection::SECTION_SERVICES,
-                'title' => $servicesHeading,
-                'content' => $servicesContent,
-                'sort_order' => 3,
-            ],
-            [
-                'section_key' => WebsiteSection::SECTION_GALLERY,
-                'title' => $galleryHeading,
-                'content' => $galleryContent,
-                'sort_order' => 4,
-            ],
-            [
-                'section_key' => WebsiteSection::SECTION_CONTACT,
-                'title' => $contactHeading,
-                'content' => $contactContent,
-                'sort_order' => 5,
+            'title' => $contactHeading,
+            'content' => [
+                'heading' => $contactHeading,
+                'phone' => $this->nullableString($verified['phone'] ?? null),
+                'email' => $this->nullableString($verified['email'] ?? null),
+                'address' => $this->nullableString($verified['address'] ?? null),
+                'hours' => $this->nullableString($verified['hours'] ?? null),
+                'social_links' => array_values(array_unique($verifiedSocials)),
             ],
         ];
     }

@@ -139,8 +139,8 @@ JSON;
         $editorResponse = $this->get(route('businesses.editor', $business));
         $editorResponse->assertStatus(200);
         $editorResponse->assertSee('Regenerate Full Site');
-        $editorResponse->assertSee('Edit Section');
-        $editorResponse->assertSee('Regenerate Section');
+        $editorResponse->assertSee('Edit');
+        $editorResponse->assertSee('Regenerate with AI');
         $editorResponse->assertSee('Publish Website');
         $editorResponse->assertSee('Sharma Sweets — Ambala');
         $editorResponse->assertSee('Mithai Menu');
@@ -226,12 +226,18 @@ JSON;
         $response->assertStatus(200);
         $response->assertSee('Minimal Studio');
         $response->assertSee('+91-9000000000');
-        $response->assertDontSee('Photo Gallery');
         $response->assertDontSee('id="about"', false);
         $response->assertDontSee('id="services"', false);
         $response->assertDontSee('id="gallery"', false);
-        $response->assertDontSee('Opening Hours');
         $response->assertDontSee('mailto:');
+
+        $business->update(['is_published' => true, 'status' => Business::STATUS_PUBLISHED]);
+        $publicResponse = $this->get(route('site.public', $business->slug));
+        $publicResponse->assertStatus(200);
+        $publicResponse->assertDontSee('Photo Gallery');
+        $publicResponse->assertDontSee('id="gallery"', false);
+        $publicResponse->assertDontSee('Opening Hours');
+        $publicResponse->assertDontSee('mailto:');
     }
 
     public function test_generate_handles_missing_api_key_gracefully(): void

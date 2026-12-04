@@ -21,7 +21,7 @@
             </div>
         @endif
 
-        <form action="{{ route('businesses.store') }}" method="POST" enctype="multipart/form-data">
+        <form action="{{ route('businesses.store') }}" method="POST" enctype="multipart/form-data" class="js-loading-form" data-loading-text="Saving draft...">
             @csrf
 
             <div class="form-section form-section-first">
