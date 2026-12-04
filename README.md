@@ -1,58 +1,98 @@
-<p align="center"><a href="https://laravel.com" target="_blank"><img src="https://raw.githubusercontent.com/laravel/art/master/logo-lockup/5%20SVG/2%20CMYK/1%20Full%20Color/laravel-logolockup-cmyk-red.svg" width="400" alt="Laravel Logo"></a></p>
+# SiteSnap — AI Builds My Website
 
-<p align="center">
-<a href="https://github.com/laravel/framework/actions"><img src="https://github.com/laravel/framework/workflows/tests/badge.svg" alt="Build Status"></a>
-<a href="https://packagist.org/packages/laravel/framework"><img src="https://img.shields.io/packagist/dt/laravel/framework" alt="Total Downloads"></a>
-<a href="https://packagist.org/packages/laravel/framework"><img src="https://img.shields.io/packagist/v/laravel/framework" alt="Latest Stable Version"></a>
-<a href="https://packagist.org/packages/laravel/framework"><img src="https://img.shields.io/packagist/l/laravel/framework" alt="License"></a>
-</p>
+**SiteSnap** is a Laravel + MySQL web application where a business owner submits their real business details, links, brochures, price lists, and photos, and AI builds a clean, ready-to-publish website **without inventing facts**.
 
-## About Laravel
+## The Golden Rule
 
-Laravel is a web application framework with expressive, elegant syntax. We believe development must be an enjoyable and creative experience to be truly fulfilling. Laravel takes the pain out of development by easing common tasks used in many web projects, such as:
+SiteSnap enforces a strict **Golden Rule** across both fact verification and website copy generation:
 
-- [Simple, fast routing engine](https://laravel.com/docs/routing).
-- [Powerful dependency injection container](https://laravel.com/docs/container).
-- Multiple back-ends for [session](https://laravel.com/docs/session) and [cache](https://laravel.com/docs/cache) storage.
-- Expressive, intuitive [database ORM](https://laravel.com/docs/eloquent).
-- Database agnostic [schema migrations](https://laravel.com/docs/migrations).
-- [Robust background job processing](https://laravel.com/docs/queues).
-- [Real-time event broadcasting](https://laravel.com/docs/broadcasting).
+> Never invent or guess any phone number, address, price, opening hour, email, review, or service. If a fact is not explicitly present in the submitted sources or confirmed by the owner, leave it `null` and omit it cleanly from the published site.
 
-Laravel is accessible, powerful, and provides tools required for large, robust applications.
+---
 
-## Learning Laravel
+## Tech Stack
 
-Laravel has the most extensive and thorough [documentation](https://laravel.com/docs) and video tutorial library of all modern web application frameworks, making it a breeze to get started with the framework.
+- **Backend**: Laravel 13 (PHP 8.3+)
+- **Database**: MySQL 8 (`businesses`, `business_assets`, `website_sections`)
+- **Frontend**: Laravel Blade + custom CSS (`public/css/app.css`) with a Left-Sidebar Sky Blue (`#0284C7`) & White (`#FFFFFF`) editorial design system
+- **AI & Grounding**: Google Gemini REST API (`gemini-2.5-flash` default) with Google Search Grounding
+- **Document Parsing**: `smalot/pdfparser` for extracting selectable text from uploaded PDFs, plus native TXT/CSV parsing
 
-In addition, [Laracasts](https://laracasts.com) contains thousands of video tutorials on a range of topics including Laravel, modern PHP, unit testing, and JavaScript. Boost your skills by digging into our comprehensive video library.
+---
 
-You can also watch bite-sized lessons with real-world projects on [Laravel Learn](https://laravel.com/learn), where you will be guided through building a Laravel application from scratch while learning PHP fundamentals.
+## Local Setup
 
-## Agentic Development
+1. **Clone the repository**
+   ```bash
+   git clone https://github.com/Karan-code404/SiteSnap.git
+   cd SiteSnap
+   ```
 
-Laravel's predictable structure and conventions make it ideal for AI coding agents like Claude Code, Cursor, and GitHub Copilot. Install [Laravel Boost](https://laravel.com/docs/ai) to supercharge your AI workflow:
+2. **Install PHP dependencies**
+   ```bash
+   composer install
+   ```
 
-```bash
-composer require laravel/boost --dev
+3. **Create and configure `.env`**
+   ```bash
+   cp .env.example .env
+   php artisan key:generate
+   ```
 
-php artisan boost:install
-```
+4. **Configure MySQL**
+   Create the `sitesnap` database in MySQL:
+   ```sql
+   CREATE DATABASE IF NOT EXISTS sitesnap CHARACTER SET utf8mb4 COLLATE utf8mb4_unicode_ci;
+   ```
+   Update the database credentials in `.env`:
+   ```env
+   DB_CONNECTION=mysql
+   DB_HOST=127.0.0.1
+   DB_PORT=3306
+   DB_DATABASE=sitesnap
+   DB_USERNAME=root
+   DB_PASSWORD=your_mysql_password
+   ```
 
-Boost provides your agent 15+ tools and skills that help agents build Laravel applications while following best practices.
+5. **Add your Gemini API key**
+   In `.env`, set:
+   ```env
+   GEMINI_API_KEY=your_gemini_api_key
+   GEMINI_MODEL=gemini-2.5-flash
+   ```
 
-## Contributing
+6. **Run migrations and link public storage**
+   ```bash
+   php artisan migrate
+   php artisan storage:link
+   ```
 
-Thank you for considering contributing to the Laravel framework! The contribution guide can be found in the [Laravel documentation](https://laravel.com/docs/contributions).
+7. **Start the local server**
+   ```bash
+   php artisan serve
+   ```
+   Open `http://127.0.0.1:8000` (or your configured port) in your browser.
 
-## Code of Conduct
+8. **Run the test suite**
+   ```bash
+   php artisan test
+   ```
 
-In order to ensure that the Laravel community is welcoming to all, please review and abide by the [Code of Conduct](https://laravel.com/docs/contributions#code-of-conduct).
+---
 
-## Security Vulnerabilities
+## 4-Step Workflow
 
-If you discover a security vulnerability within Laravel, please send an e-mail to Taylor Otwell via [taylor@laravel.com](mailto:taylor@laravel.com). All security vulnerabilities will be promptly addressed.
+1. **Step 1 — Business Inputs (`/`)**
+   Submit the business name, city, owner notes, Google Business Profile URL, newline-separated social links, PDFs, price lists/menus, and business photos. Files are stored under `storage/app/public/businesses/{id}/{type}/` and persisted in MySQL.
 
-## License
+2. **Step 2 — Data & Sources (`/businesses/{business}/review`)**
+   Run `FileExtractionService` (`smalot/pdfparser` + TXT/CSV reading) and `LinkScraperService` (10s HTTP timeout with browser headers). Blocked social pages (e.g., Instagram/Facebook login walls or 403/429 responses) display a `Blocked by Site` badge with an inline manual paste box so the owner can supply their bio or details safely.
 
-The Laravel framework is open-sourced software licensed under the [MIT license](https://opensource.org/licenses/MIT).
+3. **Step 3 — Verify & Resolve (`/businesses/{business}/verify`)**
+   Triggers `GeminiService::analyzeBusiness()`:
+   - **Step A**: Searches the web via Gemini Google Search Grounding (`tools: [{"google_search": {}}]`).
+   - **Step B**: Reconciles all sources into strict JSON (`possible_matches`, `verified_facts`, `conflicts`, `missing_questions`).
+   The owner disambiguates duplicate business names, resolves conflicting values with source badges (or enters a custom override), and optionally fills missing fields.
+
+4. **Step 4 — Website Editor & Public URL (`/businesses/{business}/editor` & `/site/{slug}`)**
+   Generates 5 structured sections (`hero`, `about`, `services`, `gallery`, `contact`) into `website_sections`. Each section supports inline manual editing, single-section AI regeneration with an optional tone instruction, full-site regeneration, and one-click publishing/unpublishing to `/site/{slug}`.
