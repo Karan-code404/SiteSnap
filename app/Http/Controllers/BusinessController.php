@@ -5,7 +5,10 @@ namespace App\Http\Controllers;
 use App\Http\Requests\StoreBusinessRequest;
 use App\Models\Business;
 use App\Models\BusinessAsset;
+use App\Services\FileExtractionService;
+use App\Services\LinkScraperService;
 use Illuminate\Http\RedirectResponse;
+use Illuminate\Http\Request;
 use Illuminate\Http\UploadedFile;
 use Illuminate\Support\Facades\DB;
 use Illuminate\Support\Facades\Storage;
@@ -15,6 +18,21 @@ use Throwable;
 
 class BusinessController extends Controller
 {
+    /**
+     * List all submitted business websites.
+     */
+    public function index(): View
+    {
+        $businesses = Business::query()
+            ->withCount('assets')
+            ->latest()
+            ->get();
+
+        return view('businesses.index', [
+            'businesses' => $businesses,
+        ]);
+    }
+
     /**
      * Show the business creation form and recent websites list.
      */
@@ -76,7 +94,7 @@ class BusinessController extends Controller
     }
 
     /**
-     * Display the saved business inputs and uploaded assets for Stage 2 review.
+     * Display the saved business inputs, extracted sources, and uploaded assets.
      */
     public function review(Business $business): View
     {
@@ -84,7 +102,69 @@ class BusinessController extends Controller
 
         return view('businesses.review', [
             'business' => $business,
+            'workflowBusiness' => $business,
+            'workflowStep' => 2,
         ]);
+    }
+
+    /**
+     * Run PDF/file text extraction and link scraping for the business.
+     */
+    public function extract(
+        Business $business,
+        FileExtractionService $fileExtractionService,
+        LinkScraperService $linkScraperService,
+    ): RedirectResponse {
+        $fileExtractionService->extractForBusiness($business);
+        $linkScraperService->scrapeForBusiness($business);
+
+        return redirect()
+            ->route('businesses.review', $business)
+            ->with('status', 'Source extraction completed. Review extracted text and any blocked links below.');
+    }
+
+    /**
+     * Save pasted manual fallback details for a blocked URL.
+     */
+    public function saveManualFallback(Request $request, Business $business): RedirectResponse
+    {
+        $validated = $request->validate([
+            'url' => ['required', 'url', 'max:2048'],
+            'manual_text' => ['required', 'string', 'max:20000'],
+        ]);
+
+        $url = trim($validated['url']);
+        $manualText = trim($validated['manual_text']);
+
+        $rawInputs = $business->raw_inputs ?? [];
+        $scrapeResults = $rawInputs['scrape_results'] ?? [];
+        $updated = false;
+
+        foreach ($scrapeResults as $index => $item) {
+            if (is_array($item) && ($item['url'] ?? null) === $url) {
+                $scrapeResults[$index]['manual_text'] = $manualText;
+                $updated = true;
+                break;
+            }
+        }
+
+        if (! $updated) {
+            $scrapeResults[] = [
+                'url' => $url,
+                'status' => 'blocked',
+                'title' => null,
+                'extracted_text' => null,
+                'reason' => 'Manual fallback provided by user.',
+                'manual_text' => $manualText,
+            ];
+        }
+
+        $rawInputs['scrape_results'] = $scrapeResults;
+        $business->update(['raw_inputs' => $rawInputs]);
+
+        return redirect()
+            ->route('businesses.review', $business)
+            ->with('status', "Saved manual details for {$url}.");
     }
 
     /**

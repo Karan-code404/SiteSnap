@@ -11,31 +11,107 @@
     @stack('styles')
 </head>
 <body>
-    <header class="site-header">
-        <div class="container site-header-inner">
-            <a href="{{ url('/') }}" class="brand-mark">
+    <div class="app-shell">
+        <header class="mobile-topbar">
+            <a href="{{ route('home') }}" class="brand-mark">
+                <span class="brand-icon" aria-hidden="true">S</span>
                 <span>SiteSnap</span>
             </a>
+            <button type="button" class="btn btn-secondary mobile-menu-btn" id="sidebar-toggle" aria-expanded="false" aria-controls="app-sidebar">
+                Menu
+            </button>
+        </header>
 
-            <nav class="site-nav" aria-label="Primary navigation">
-                @yield('nav')
+        <aside class="app-sidebar" id="app-sidebar" aria-label="Workspace navigation">
+            <div class="sidebar-header">
+                <a href="{{ route('home') }}" class="brand-mark">
+                    <span class="brand-icon" aria-hidden="true">S</span>
+                    <span>SiteSnap</span>
+                </a>
+                <p class="sidebar-tagline">Fact-grounded website builder</p>
+            </div>
+
+            <nav class="sidebar-nav">
+                <div class="sidebar-group">
+                    <a
+                        href="{{ route('home') }}"
+                        class="sidebar-link {{ request()->routeIs('home') ? 'is-active' : '' }}"
+                    >
+                        + New Website
+                    </a>
+                    <a
+                        href="{{ route('businesses.index') }}"
+                        class="sidebar-link {{ request()->routeIs('businesses.index') ? 'is-active' : '' }}"
+                    >
+                        All Websites
+                    </a>
+                </div>
+
+                @isset($workflowBusiness)
+                    @php
+                        $currentStep = $workflowStep ?? 2;
+                    @endphp
+                    <div class="sidebar-divider"></div>
+                    <div class="sidebar-group">
+                        <div class="sidebar-section-label">Workflow</div>
+                        <div class="sidebar-business-chip">
+                            <strong>{{ $workflowBusiness->name }}</strong>
+                            <span>{{ $workflowBusiness->city }}</span>
+                        </div>
+
+                        <ol class="workflow-steps">
+                            <li class="workflow-step {{ $currentStep === 1 ? 'is-active' : 'is-complete' }}">
+                                <a href="{{ route('home') }}">1. Business Inputs</a>
+                            </li>
+                            <li class="workflow-step {{ $currentStep === 2 ? 'is-active' : '' }}">
+                                <a href="{{ route('businesses.review', $workflowBusiness) }}">2. Data &amp; Sources</a>
+                            </li>
+                            <li class="workflow-step is-upcoming">
+                                <span>3. Verify &amp; Resolve</span>
+                            </li>
+                            <li class="workflow-step is-upcoming">
+                                <span>4. Website Editor</span>
+                            </li>
+                        </ol>
+                    </div>
+                @endisset
             </nav>
-        </div>
-    </header>
 
-    <main class="site-main">
-        <div class="container">
-            @yield('content')
-        </div>
-    </main>
+            <div class="sidebar-footer">
+                <span>Confirmed facts only</span>
+            </div>
+        </aside>
 
-    <footer class="site-footer">
-        <div class="container site-footer-inner">
-            <span>SiteSnap — Fact-grounded website builder</span>
-            <span>Confirmed facts only</span>
-        </div>
-    </footer>
+        <div class="app-workspace">
+            <main class="workspace-main">
+                <div class="workspace-container">
+                    @yield('content')
+                </div>
+            </main>
 
+            <footer class="workspace-footer">
+                <div class="workspace-container workspace-footer-inner">
+                    <span>SiteSnap &middot; AI Builds My Website</span>
+                    <span>Laravel {{ app()->version() }}</span>
+                </div>
+            </footer>
+        </div>
+    </div>
+
+    <script>
+        (function () {
+            const toggle = document.getElementById('sidebar-toggle');
+            const sidebar = document.getElementById('app-sidebar');
+            if (!toggle || !sidebar) {
+                return;
+            }
+
+            toggle.addEventListener('click', function () {
+                const isOpen = sidebar.classList.toggle('is-open');
+                toggle.setAttribute('aria-expanded', isOpen ? 'true' : 'false');
+            });
+        })();
+    </script>
     @stack('scripts')
 </body>
 </html>

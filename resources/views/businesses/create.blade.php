@@ -2,10 +2,6 @@
 
 @section('title', 'SiteSnap — New Business Website')
 
-@section('nav')
-    <span class="badge">AI Builds My Website</span>
-@endsection
-
 @section('content')
     <section class="card">
         <span class="eyebrow">New Website</span>

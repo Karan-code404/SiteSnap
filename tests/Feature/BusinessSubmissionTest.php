@@ -129,6 +129,6 @@ class BusinessSubmissionTest extends TestCase
         $reviewResponse->assertSee('menu.csv');
         $reviewResponse->assertSee('shopfront.jpg');
         $reviewResponse->assertSee('storage/'.$photoAsset->file_path, false);
-        $reviewResponse->assertSee('Analyze &amp; Build', false);
+        $reviewResponse->assertSee('Next: Analyze with AI &amp; Check Conflicts', false);
     }
 }
