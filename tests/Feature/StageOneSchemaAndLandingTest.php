@@ -4,6 +4,7 @@ namespace Tests\Feature;
 
 use App\Models\Business;
 use App\Models\BusinessAsset;
+use App\Models\User;
 use App\Models\WebsiteSection;
 use Illuminate\Foundation\Testing\RefreshDatabase;
 use Tests\TestCase;
@@ -14,7 +15,9 @@ class StageOneSchemaAndLandingTest extends TestCase
 
     public function test_landing_page_renders_sitesnap_confirmation(): void
     {
-        $response = $this->get('/');
+        $user = User::factory()->create();
+
+        $response = $this->actingAs($user)->get('/');
 
         $response->assertStatus(200);
         $response->assertSee('SiteSnap');

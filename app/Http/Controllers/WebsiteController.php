@@ -19,8 +19,10 @@ class WebsiteController extends Controller
     /**
      * Generate website sections strictly from verified business facts and redirect to the editor.
      */
-    public function generate(Business $business, GeminiService $geminiService): RedirectResponse
+    public function generate(Request $request, Business $business, GeminiService $geminiService): RedirectResponse
     {
+        $this->authorizeBusiness($request, $business);
+
         try {
             $geminiService->generateWebsiteSections($business);
         } catch (GeminiException $exception) {
@@ -45,8 +47,9 @@ class WebsiteController extends Controller
     /**
      * Display Step 4: Website Editor & Preview with ordered sections and photos.
      */
-    public function editor(Business $business): View
+    public function editor(Request $request, Business $business): View
     {
+        $this->authorizeBusiness($request, $business);
         $business->load(['sections', 'assets']);
 
         $sections = $business->sections->keyBy('section_key');
@@ -68,6 +71,7 @@ class WebsiteController extends Controller
      */
     public function updateSection(Request $request, Business $business, WebsiteSection $section): RedirectResponse
     {
+        $this->authorizeBusiness($request, $business);
         abort_if($section->business_id !== $business->id, 404);
 
         [$title, $content] = $this->validateAndBuildSectionPayload($request, $section->section_key);
@@ -91,6 +95,7 @@ class WebsiteController extends Controller
         WebsiteSection $section,
         GeminiService $geminiService,
     ): RedirectResponse {
+        $this->authorizeBusiness($request, $business);
         abort_if($section->business_id !== $business->id, 404);
 
         $validated = $request->validate([
@@ -123,6 +128,8 @@ class WebsiteController extends Controller
      */
     public function publish(Request $request, Business $business): RedirectResponse
     {
+        $this->authorizeBusiness($request, $business);
+
         $validated = $request->validate([
             'slug' => ['nullable', 'string', 'max:255'],
         ]);
@@ -168,8 +175,10 @@ class WebsiteController extends Controller
     /**
      * Unpublish a live website and return its status to ready.
      */
-    public function unpublish(Business $business): RedirectResponse
+    public function unpublish(Request $request, Business $business): RedirectResponse
     {
+        $this->authorizeBusiness($request, $business);
+
         $business->update([
             'is_published' => false,
             'status' => Business::STATUS_READY,
@@ -201,6 +210,14 @@ class WebsiteController extends Controller
             'sections' => $sections,
             'photos' => $photos,
         ]);
+    }
+
+    /**
+     * Ensure the authenticated user owns the target business record.
+     */
+    private function authorizeBusiness(Request $request, Business $business): void
+    {
+        abort_if((int) $business->user_id !== (int) $request->user()->id, 403);
     }
 
     /**

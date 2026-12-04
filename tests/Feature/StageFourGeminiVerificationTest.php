@@ -22,7 +22,7 @@ class StageFourGeminiVerificationTest extends TestCase
             'status' => Business::STATUS_DRAFT,
         ]);
 
-        $response = $this->post(route('businesses.analyze', $business));
+        $response = $this->actingAs($business->user)->post(route('businesses.analyze', $business));
 
         $response->assertRedirect(route('businesses.review', $business));
         $response->assertSessionHas('error', 'GEMINI_API_KEY is not configured. Add a valid Gemini API key in your .env file before continuing.');
@@ -46,7 +46,7 @@ class StageFourGeminiVerificationTest extends TestCase
             ], 429),
         ]);
 
-        $response = $this->post(route('businesses.analyze', $business));
+        $response = $this->actingAs($business->user)->post(route('businesses.analyze', $business));
 
         $response->assertRedirect(route('businesses.review', $business));
         $response->assertSessionHas('error', 'Gemini API rate limit reached. Please wait a moment and try again.');
@@ -185,7 +185,7 @@ JSON;
             ], 200);
         });
 
-        $analyzeResponse = $this->post(route('businesses.analyze', $business));
+        $analyzeResponse = $this->actingAs($business->user)->post(route('businesses.analyze', $business));
         $analyzeResponse->assertRedirect(route('businesses.verify', $business));
 
         $this->assertSame(2, $callIndex);
@@ -283,7 +283,8 @@ JSON;
                 ]],
             ], 200);
 
-        $response = $this->post(route('businesses.analyze', $business));
+        $response = $this->actingAs($business->user)->post(route('businesses.analyze', $business));
+
         $response->assertRedirect(route('businesses.verify', $business));
 
         $business->refresh();

@@ -41,10 +41,12 @@ class StageSixEditorAndPublishingTest extends TestCase
 
         $otherBusiness = Business::factory()->create();
 
-        // Cross-business edit is blocked with 404.
+        $this->actingAs($business->user);
+
+        // Cross-business edit is blocked with 403.
         $this->patch(route('businesses.sections.update', [$otherBusiness, $hero]), [
             'headline' => 'Hijacked',
-        ])->assertNotFound();
+        ])->assertForbidden();
 
         $heroResponse = $this->patch(route('businesses.sections.update', [$business, $hero]), [
             'headline' => 'Sharma Sweets — Authentic Mithai',
@@ -132,7 +134,7 @@ class StageSixEditorAndPublishingTest extends TestCase
             ], 200);
         });
 
-        $response = $this->post(route('businesses.sections.regenerate', [$business, $hero]), [
+        $response = $this->actingAs($business->user)->post(route('businesses.sections.regenerate', [$business, $hero]), [
             'instruction' => 'make it shorter',
         ]);
 
@@ -191,6 +193,8 @@ class StageSixEditorAndPublishingTest extends TestCase
 
         // Unpublished site returns 404.
         $this->get('/site/sharma-sweets-ambala')->assertNotFound();
+
+        $this->actingAs($business->user);
 
         // Duplicate slug is rejected cleanly.
         $this->post(route('businesses.publish', $business), [

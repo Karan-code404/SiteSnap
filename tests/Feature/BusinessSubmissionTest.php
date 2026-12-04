@@ -4,6 +4,7 @@ namespace Tests\Feature;
 
 use App\Models\Business;
 use App\Models\BusinessAsset;
+use App\Models\User;
 use Illuminate\Foundation\Testing\RefreshDatabase;
 use Illuminate\Http\UploadedFile;
 use Illuminate\Support\Facades\Storage;
@@ -15,14 +16,17 @@ class BusinessSubmissionTest extends TestCase
 
     public function test_home_page_displays_creation_form_and_recent_businesses(): void
     {
+        $user = User::factory()->create();
+
         $existing = Business::factory()->create([
+            'user_id' => $user->id,
             'name' => 'Sharma Sweets',
             'city' => 'Ambala',
             'slug' => 'sharma-sweets-ambala',
             'status' => Business::STATUS_DRAFT,
         ]);
 
-        $response = $this->get('/');
+        $response = $this->actingAs($user)->get('/');
 
         $response->assertStatus(200);
         $response->assertSee('Basic Details');
@@ -37,8 +41,9 @@ class BusinessSubmissionTest extends TestCase
     public function test_submission_validates_required_fields_urls_and_file_mimes(): void
     {
         Storage::fake('public');
+        $user = User::factory()->create();
 
-        $response = $this->post('/businesses', [
+        $response = $this->actingAs($user)->post('/businesses', [
             'name' => '',
             'city' => '',
             'google_business_url' => 'not-a-valid-url',
@@ -62,8 +67,11 @@ class BusinessSubmissionTest extends TestCase
     public function test_business_submission_persists_record_assets_and_unique_slug(): void
     {
         Storage::fake('public');
+        $user = User::factory()->create();
+        $this->actingAs($user);
 
         Business::factory()->create([
+            'user_id' => $user->id,
             'name' => 'Sharma Sweets',
             'city' => 'Ambala',
             'slug' => 'sharma-sweets-ambala',

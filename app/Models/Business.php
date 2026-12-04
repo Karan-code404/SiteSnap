@@ -6,9 +6,11 @@ use Database\Factories\BusinessFactory;
 use Illuminate\Database\Eloquent\Attributes\Fillable;
 use Illuminate\Database\Eloquent\Factories\HasFactory;
 use Illuminate\Database\Eloquent\Model;
+use Illuminate\Database\Eloquent\Relations\BelongsTo;
 use Illuminate\Database\Eloquent\Relations\HasMany;
 
 #[Fillable([
+    'user_id',
     'name',
     'city',
     'slug',
@@ -52,6 +54,16 @@ class Business extends Model
             'conflicts' => 'array',
             'is_published' => 'boolean',
         ];
+    }
+
+    /**
+     * Get the owner of this business.
+     *
+     * @return BelongsTo<User, $this>
+     */
+    public function user(): BelongsTo
+    {
+        return $this->belongsTo(User::class);
     }
 
     /**

@@ -3,6 +3,7 @@
 namespace Database\Factories;
 
 use App\Models\Business;
+use App\Models\User;
 use Illuminate\Database\Eloquent\Factories\Factory;
 use Illuminate\Support\Str;
 
@@ -21,6 +22,7 @@ class BusinessFactory extends Factory
         $name = fake()->company();
 
         return [
+            'user_id' => User::factory(),
             'name' => $name,
             'city' => fake()->city(),
             'slug' => Str::slug($name).'-'.fake()->unique()->numberBetween(100, 9999),

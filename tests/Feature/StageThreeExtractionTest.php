@@ -4,6 +4,7 @@ namespace Tests\Feature;
 
 use App\Models\Business;
 use App\Models\BusinessAsset;
+use App\Models\User;
 use App\Services\FileExtractionService;
 use Illuminate\Foundation\Testing\RefreshDatabase;
 use Illuminate\Support\Facades\Http;
@@ -16,13 +17,16 @@ class StageThreeExtractionTest extends TestCase
 
     public function test_sidebar_navigation_and_all_websites_page_render(): void
     {
+        $user = User::factory()->create();
+
         $business = Business::factory()->create([
+            'user_id' => $user->id,
             'name' => 'Ambala Roasters',
             'city' => 'Ambala',
             'slug' => 'ambala-roasters-ambala',
         ]);
 
-        $homeResponse = $this->get('/');
+        $homeResponse = $this->actingAs($user)->get('/');
         $homeResponse->assertStatus(200);
         $homeResponse->assertSee('+ New Website');
         $homeResponse->assertSee('All Websites');
@@ -50,6 +54,8 @@ class StageThreeExtractionTest extends TestCase
                 'notes' => 'Famous for jalebi.',
             ],
         ]);
+
+        $this->actingAs($business->user);
 
         $pdfPath = "businesses/{$business->id}/pdf/brochure.pdf";
         Storage::disk('public')->put($pdfPath, $this->buildMinimalPdf('Sharma Sweets Ambala'));

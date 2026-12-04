@@ -112,7 +112,7 @@ JSON;
             ], 200);
         });
 
-        $response = $this->post(route('businesses.generate', $business));
+        $response = $this->actingAs($business->user)->post(route('businesses.generate', $business));
         $response->assertRedirect(route('businesses.editor', $business));
 
         // Ensure raw unverified notes were NOT sent; only verified facts + photos were sent.
@@ -221,7 +221,7 @@ JSON;
             'sort_order' => 5,
         ]);
 
-        $response = $this->get(route('businesses.editor', $business));
+        $response = $this->actingAs($business->user)->get(route('businesses.editor', $business));
 
         $response->assertStatus(200);
         $response->assertSee('Minimal Studio');
@@ -248,7 +248,7 @@ JSON;
             'status' => Business::STATUS_READY,
         ]);
 
-        $response = $this->post(route('businesses.generate', $business));
+        $response = $this->actingAs($business->user)->post(route('businesses.generate', $business));
 
         $response->assertRedirect(route('businesses.verify', $business));
         $response->assertSessionHas('error');

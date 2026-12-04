@@ -80,7 +80,9 @@ SiteSnap enforces a strict **Golden Rule** across both fact verification and web
 
 ---
 
-## 4-Step Workflow
+## Authentication & 4-Step Workflow
+
+All builder and workspace routes (`/`, `/businesses/*`) are protected by Laravel's built-in email & password authentication (`/login` and `/register`, with Remember Me and per-user business scoping via `user_id`), while published customer-facing websites (`/site/{slug}`) remain completely public.
 
 1. **Step 1 — Business Inputs (`/`)**
    Submit the business name, city, owner notes, Google Business Profile URL, newline-separated social links, PDFs, price lists/menus, and business photos. Files are stored under `storage/app/public/businesses/{id}/{type}/` and persisted in MySQL.

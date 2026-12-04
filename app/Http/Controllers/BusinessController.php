@@ -21,26 +21,38 @@ use Throwable;
 class BusinessController extends Controller
 {
     /**
-     * List all submitted business websites.
+     * List all submitted business websites belonging to the authenticated user.
      */
-    public function index(): View
+    public function index(Request $request): View
     {
         $businesses = Business::query()
+            ->where('user_id', $request->user()->id)
             ->withCount(['assets', 'sections'])
             ->latest()
             ->get();
 
+        $summary = [
+            'total' => $businesses->count(),
+            'published' => $businesses->where('is_published', true)->count(),
+            'needs_review' => $businesses->whereIn('status', [
+                Business::STATUS_DRAFT,
+                Business::STATUS_NEEDS_CLARIFICATION,
+            ])->count(),
+        ];
+
         return view('businesses.index', [
             'businesses' => $businesses,
+            'summary' => $summary,
         ]);
     }
 
     /**
-     * Show the business creation form and recent websites list.
+     * Show the business creation form and recent websites list for the authenticated user.
      */
-    public function create(): View
+    public function create(Request $request): View
     {
         $recentBusinesses = Business::query()
+            ->where('user_id', $request->user()->id)
             ->withCount('assets')
             ->latest()
             ->take(10)
@@ -62,6 +74,7 @@ class BusinessController extends Controller
         try {
             $business = DB::transaction(function () use ($request, $validated, &$storedPaths): Business {
                 $business = Business::create([
+                    'user_id' => $request->user()->id,
                     'name' => trim($validated['name']),
                     'city' => trim($validated['city']),
                     'slug' => $this->generateUniqueSlug($validated['name'], $validated['city']),
@@ -98,8 +111,9 @@ class BusinessController extends Controller
     /**
      * Display the saved business inputs, extracted sources, and uploaded assets.
      */
-    public function review(Business $business): View
+    public function review(Request $request, Business $business): View
     {
+        $this->authorizeBusiness($request, $business);
         $business->load('assets');
 
         return view('businesses.review', [
@@ -113,10 +127,13 @@ class BusinessController extends Controller
      * Run PDF/file text extraction and link scraping for the business.
      */
     public function extract(
+        Request $request,
         Business $business,
         FileExtractionService $fileExtractionService,
         LinkScraperService $linkScraperService,
     ): RedirectResponse {
+        $this->authorizeBusiness($request, $business);
+
         $fileExtractionService->extractForBusiness($business);
         $linkScraperService->scrapeForBusiness($business);
 
@@ -130,6 +147,8 @@ class BusinessController extends Controller
      */
     public function saveManualFallback(Request $request, Business $business): RedirectResponse
     {
+        $this->authorizeBusiness($request, $business);
+
         $validated = $request->validate([
             'url' => ['required', 'url', 'max:2048'],
             'manual_text' => ['required', 'string', 'max:20000'],
@@ -172,8 +191,10 @@ class BusinessController extends Controller
     /**
      * Run the 2-step Gemini web search + Golden Rule fact reconciliation pipeline.
      */
-    public function analyze(Business $business, GeminiService $geminiService): RedirectResponse
+    public function analyze(Request $request, Business $business, GeminiService $geminiService): RedirectResponse
     {
+        $this->authorizeBusiness($request, $business);
+
         try {
             $analysis = $geminiService->analyzeBusiness($business);
         } catch (GeminiException $exception) {
@@ -212,8 +233,10 @@ class BusinessController extends Controller
     /**
      * Show Step 3: Verify & Resolve screen.
      */
-    public function showVerify(Business $business): View
+    public function showVerify(Request $request, Business $business): View
     {
+        $this->authorizeBusiness($request, $business);
+
         return view('businesses.verify', [
             'business' => $business,
             'workflowBusiness' => $business,
@@ -226,6 +249,8 @@ class BusinessController extends Controller
      */
     public function verify(Request $request, Business $business): RedirectResponse
     {
+        $this->authorizeBusiness($request, $business);
+
         $validated = $request->validate([
             'selected_match' => ['nullable', 'integer', 'min:0'],
             'conflict_choices' => ['nullable', 'array'],
@@ -295,6 +320,14 @@ class BusinessController extends Controller
         return redirect()
             ->route('businesses.verify', $business)
             ->with('status', 'All verified facts have been saved. Your website is ready to build.');
+    }
+
+    /**
+     * Ensure the authenticated user owns the target business record.
+     */
+    private function authorizeBusiness(Request $request, Business $business): void
+    {
+        abort_if((int) $business->user_id !== (int) $request->user()->id, 403);
     }
 
     /**
