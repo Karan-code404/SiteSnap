@@ -1849,6 +1849,27 @@ textarea.form-control {
     color: var(--color-text-muted);
 }
 
+.file-pill-remove {
+    display: inline-flex;
+    align-items: center;
+    justify-content: center;
+    width: 1.125rem;
+    height: 1.125rem;
+    padding: 0;
+    border: 0;
+    border-radius: 9999px;
+    background: transparent;
+    color: var(--color-text-muted);
+    font-size: 0.9375rem;
+    line-height: 1;
+    cursor: pointer;
+}
+
+.file-pill-remove:hover {
+    background-color: var(--color-accent-border);
+    color: var(--color-text);
+}
+
 @media (max-width: 960px) {
     .auth-split {
         grid-template-columns: 1fr;

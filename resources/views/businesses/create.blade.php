@@ -242,43 +242,94 @@
 @push('scripts')
     <script>
         (function () {
-            function renderFilePills(input) {
-                const list = document.getElementById(input.dataset.filePreview);
-                if (!list) {
-                    return;
-                }
-
-                list.innerHTML = '';
-
-                Array.from(input.files || []).forEach(function (file) {
-                    const pill = document.createElement('li');
-                    pill.className = 'file-pill';
-
-                    const nameSpan = document.createElement('span');
-                    nameSpan.className = 'file-pill-name';
-                    nameSpan.textContent = file.name;
-
-                    const sizeSpan = document.createElement('span');
-                    sizeSpan.className = 'file-pill-size';
-                    const sizeKb = Math.max(1, Math.round(file.size / 1024));
-                    sizeSpan.textContent = sizeKb >= 1024
-                        ? (sizeKb / 1024).toFixed(1) + ' MB'
-                        : sizeKb + ' KB';
-
-                    pill.appendChild(nameSpan);
-                    pill.appendChild(sizeSpan);
-                    list.appendChild(pill);
-                });
-            }
-
             document.querySelectorAll('.upload-dropzone').forEach(function (zone) {
                 const input = zone.querySelector('.dropzone-input');
                 if (!input) {
                     return;
                 }
 
+                const list = document.getElementById(input.dataset.filePreview);
+                let accumulated = new DataTransfer();
+
+                function fileKey(file) {
+                    return [file.name, file.size, file.lastModified].join('::');
+                }
+
+                function syncInputFiles() {
+                    try {
+                        input.files = accumulated.files;
+                    } catch (e) {
+                        // Fallback if DataTransfer assignment is unsupported
+                    }
+                }
+
+                function renderFilePills() {
+                    if (!list) {
+                        return;
+                    }
+
+                    list.innerHTML = '';
+
+                    Array.from(accumulated.files).forEach(function (file, index) {
+                        const pill = document.createElement('li');
+                        pill.className = 'file-pill';
+
+                        const nameSpan = document.createElement('span');
+                        nameSpan.className = 'file-pill-name';
+                        nameSpan.textContent = file.name;
+
+                        const sizeSpan = document.createElement('span');
+                        sizeSpan.className = 'file-pill-size';
+                        const sizeKb = Math.max(1, Math.round(file.size / 1024));
+                        sizeSpan.textContent = sizeKb >= 1024
+                            ? (sizeKb / 1024).toFixed(1) + ' MB'
+                            : sizeKb + ' KB';
+
+                        const removeBtn = document.createElement('button');
+                        removeBtn.type = 'button';
+                        removeBtn.className = 'file-pill-remove';
+                        removeBtn.setAttribute('aria-label', 'Remove ' + file.name);
+                        removeBtn.innerHTML = '&times;';
+                        removeBtn.addEventListener('click', function () {
+                            const next = new DataTransfer();
+                            Array.from(accumulated.files).forEach(function (existingFile, existingIndex) {
+                                if (existingIndex !== index) {
+                                    next.items.add(existingFile);
+                                }
+                            });
+                            accumulated = next;
+                            syncInputFiles();
+                            renderFilePills();
+                        });
+
+                        pill.appendChild(nameSpan);
+                        pill.appendChild(sizeSpan);
+                        pill.appendChild(removeBtn);
+                        list.appendChild(pill);
+                    });
+                }
+
+                function addFiles(incomingFiles) {
+                    const existingKeys = new Set(Array.from(accumulated.files).map(fileKey));
+
+                    Array.from(incomingFiles || []).forEach(function (file) {
+                        const key = fileKey(file);
+                        if (!existingKeys.has(key)) {
+                            accumulated.items.add(file);
+                            existingKeys.add(key);
+                        }
+                    });
+
+                    syncInputFiles();
+                    renderFilePills();
+                }
+
                 input.addEventListener('change', function () {
-                    renderFilePills(input);
+                    if (input.files && input.files.length > 0) {
+                        addFiles(input.files);
+                    } else {
+                        syncInputFiles();
+                    }
                 });
 
                 ['dragenter', 'dragover'].forEach(function (eventName) {
@@ -300,17 +351,13 @@
                     if (!droppedFiles || droppedFiles.length === 0) {
                         return;
                     }
-                    try {
-                        const dt = new DataTransfer();
-                        Array.from(droppedFiles).forEach(function (file) {
-                            dt.items.add(file);
-                        });
-                        input.files = dt.files;
-                    } catch (e) {
-                        // Fallback if DataTransfer assignment is unsupported
-                    }
-                    renderFilePills(input);
+                    addFiles(droppedFiles);
                 });
+
+                const form = input.closest('form');
+                if (form) {
+                    form.addEventListener('submit', syncInputFiles);
+                }
             });
         })();
     </script>

@@ -32,6 +32,10 @@ class BusinessSubmissionTest extends TestCase
         $response->assertSee('Basic Details');
         $response->assertSee('Online Links');
         $response->assertSee('Files &amp; Photos', false);
+        $response->assertSee('name="pdfs[]"', false);
+        $response->assertSee('name="price_lists[]"', false);
+        $response->assertSee('name="photos[]"', false);
+        $response->assertSee('file-pill-remove');
         $response->assertSee('Recent Websites');
         $response->assertSee('Sharma Sweets');
         $response->assertSee('Ambala');
