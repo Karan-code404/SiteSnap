@@ -20,6 +20,13 @@ class GeminiService
 
     private const DEFAULT_MODEL = 'gemini-3.5-flash-lite';
 
+    /** @var list<string> */
+    private const FALLBACK_MODELS = [
+        'gemini-3.5-flash-lite',
+        'gemini-3.1-flash-lite',
+        'gemini-3-flash-preview',
+    ];
+
     /**
      * Run the 2-step Gemini pipeline (Step A web search grounding + Step B strict fact reconciliation).
      *
@@ -509,43 +516,61 @@ PROMPT;
      */
     private function callGemini(string $model, string $apiKey, array $payload): array
     {
-        $endpoint = self::API_BASE_URL.'/'.rawurlencode($model).':generateContent';
+        $candidateModels = array_values(array_unique([$model, ...self::FALLBACK_MODELS]));
+        $lastDetail = 'Service temporarily unavailable.';
 
-        try {
-            $response = Http::timeout(self::REQUEST_TIMEOUT_SECONDS)
-                ->withOptions($this->httpTransportOptions())
-                ->withHeaders([
-                    'x-goog-api-key' => $apiKey,
-                    'Content-Type' => 'application/json',
-                ])
-                ->post($endpoint, $payload);
-        } catch (ConnectionException $exception) {
-            throw new GeminiException('Gemini API request timed out or could not connect. Please try again in a moment.', null, $exception);
-        } catch (Throwable $exception) {
-            throw new GeminiException('Unexpected error while contacting Gemini API: '.$exception->getMessage(), null, $exception);
+        foreach ($candidateModels as $index => $candidateModel) {
+            if ($index > 0) {
+                usleep(250000);
+            }
+
+            $endpoint = self::API_BASE_URL.'/'.rawurlencode($candidateModel).':generateContent';
+
+            try {
+                $response = Http::timeout(self::REQUEST_TIMEOUT_SECONDS)
+                    ->withOptions($this->httpTransportOptions())
+                    ->withHeaders([
+                        'x-goog-api-key' => $apiKey,
+                        'Content-Type' => 'application/json',
+                    ])
+                    ->post($endpoint, $payload);
+            } catch (ConnectionException $exception) {
+                throw new GeminiException('Gemini API request timed out or could not connect. Please try again in a moment.', null, $exception);
+            } catch (Throwable $exception) {
+                throw new GeminiException('Unexpected error while contacting Gemini API: '.$exception->getMessage(), null, $exception);
+            }
+
+            if ($response->status() === 401 || $response->status() === 403) {
+                throw new GeminiException('Gemini API rejected the API key. Check GEMINI_API_KEY in your .env file.', $response->status());
+            }
+
+            if ($response->status() === 429) {
+                throw new GeminiException('Gemini API rate limit reached. Please wait a moment and try again.', 429);
+            }
+
+            if (in_array($response->status(), [500, 502, 503, 504], true)) {
+                $apiMessage = $response->json('error.message');
+                $lastDetail = is_string($apiMessage) && $apiMessage !== '' ? $apiMessage : "HTTP {$response->status()}";
+
+                continue;
+            }
+
+            if ($response->failed()) {
+                $apiMessage = $response->json('error.message');
+                $detail = is_string($apiMessage) && $apiMessage !== '' ? $apiMessage : "HTTP {$response->status()}";
+
+                throw new GeminiException("Gemini API request failed: {$detail}", $response->status());
+            }
+
+            $json = $response->json();
+            if (! is_array($json)) {
+                throw new GeminiException('Gemini API returned an invalid response payload.');
+            }
+
+            return $json;
         }
 
-        if ($response->status() === 401 || $response->status() === 403) {
-            throw new GeminiException('Gemini API rejected the API key. Check GEMINI_API_KEY in your .env file.', $response->status());
-        }
-
-        if ($response->status() === 429) {
-            throw new GeminiException('Gemini API rate limit reached. Please wait a moment and try again.', 429);
-        }
-
-        if ($response->failed()) {
-            $apiMessage = $response->json('error.message');
-            $detail = is_string($apiMessage) && $apiMessage !== '' ? $apiMessage : "HTTP {$response->status()}";
-
-            throw new GeminiException("Gemini API request failed: {$detail}", $response->status());
-        }
-
-        $json = $response->json();
-        if (! is_array($json)) {
-            throw new GeminiException('Gemini API returned an invalid response payload.');
-        }
-
-        return $json;
+        throw new GeminiException("Gemini is temporarily experiencing high demand across backup models ({$lastDetail}). Please try again in a few seconds.", 503);
     }
 
     /**

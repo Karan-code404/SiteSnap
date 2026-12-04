@@ -290,4 +290,56 @@ JSON;
         $business->refresh();
         $this->assertSame(Business::STATUS_READY, $business->status);
     }
+
+    public function test_transient_503_high_demand_automatically_falls_back_to_next_gemini_model(): void
+    {
+        Config::set('services.gemini.api_key', 'test-gemini-key');
+        Config::set('services.gemini.model', 'gemini-3.5-flash-lite');
+
+        $business = Business::factory()->create([
+            'name' => 'Billionairs',
+            'city' => 'Ambala Cantt',
+        ]);
+
+        Http::fake([
+            'https://generativelanguage.googleapis.com/v1beta/models/gemini-3.5-flash-lite:generateContent' => Http::response([
+                'error' => ['message' => 'This model is currently experiencing high demand.'],
+            ], 503),
+            'https://generativelanguage.googleapis.com/v1beta/models/gemini-3.1-flash-lite:generateContent' => Http::sequence()
+                ->push([
+                    'candidates' => [[
+                        'content' => ['parts' => [['text' => 'Single business found.']]],
+                    ]],
+                ], 200)
+                ->push([
+                    'candidates' => [[
+                        'content' => ['parts' => [[
+                            'text' => json_encode([
+                                'possible_matches' => [],
+                                'verified_facts' => [
+                                    'business_name' => 'Billionairs',
+                                    'city' => 'Ambala Cantt',
+                                    'tagline' => null,
+                                    'description' => null,
+                                    'phone' => null,
+                                    'email' => null,
+                                    'address' => null,
+                                    'hours' => null,
+                                    'services' => [],
+                                    'social_links' => [],
+                                ],
+                                'conflicts' => [],
+                                'missing_questions' => [],
+                            ]),
+                        ]]],
+                    ]],
+                ], 200),
+        ]);
+
+        $response = $this->actingAs($business->user)->post(route('businesses.analyze', $business));
+        $response->assertRedirect(route('businesses.verify', $business));
+
+        $business->refresh();
+        $this->assertSame(Business::STATUS_READY, $business->status);
+    }
 }
