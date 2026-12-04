@@ -16,7 +16,9 @@ class GeminiService
 {
     private const API_BASE_URL = 'https://generativelanguage.googleapis.com/v1beta/models';
 
-    private const REQUEST_TIMEOUT_SECONDS = 30;
+    private const REQUEST_TIMEOUT_SECONDS = 45;
+
+    private const DEFAULT_MODEL = 'gemini-3.5-flash-lite';
 
     /**
      * Run the 2-step Gemini pipeline (Step A web search grounding + Step B strict fact reconciliation).
@@ -277,9 +279,9 @@ PROMPT;
             throw new GeminiException('GEMINI_API_KEY is not configured. Add a valid Gemini API key in your .env file before continuing.');
         }
 
-        $model = trim((string) config('services.gemini.model', 'gemini-2.5-flash'));
+        $model = trim((string) config('services.gemini.model', self::DEFAULT_MODEL));
         if ($model === '') {
-            $model = 'gemini-2.5-flash';
+            $model = self::DEFAULT_MODEL;
         }
 
         return [
@@ -322,7 +324,16 @@ PROMPT;
             ],
         ];
 
-        $responseData = $this->callGemini($model, $apiKey, $payload);
+        try {
+            $responseData = $this->callGemini($model, $apiKey, $payload);
+        } catch (GeminiException $exception) {
+            if (in_array($exception->httpStatus, [400, 429], true)) {
+                return 'Web search grounding unavailable under current API quota; reconciling strictly from submitted notes, documents, and scraped links.';
+            }
+
+            throw $exception;
+        }
+
         $text = $this->extractResponseText($responseData);
 
         if ($text === '') {
@@ -502,30 +513,31 @@ PROMPT;
 
         try {
             $response = Http::timeout(self::REQUEST_TIMEOUT_SECONDS)
+                ->withOptions($this->httpTransportOptions())
                 ->withHeaders([
                     'x-goog-api-key' => $apiKey,
                     'Content-Type' => 'application/json',
                 ])
                 ->post($endpoint, $payload);
         } catch (ConnectionException $exception) {
-            throw new GeminiException('Gemini API request timed out or could not connect. Please try again in a moment.', 0, $exception);
+            throw new GeminiException('Gemini API request timed out or could not connect. Please try again in a moment.', null, $exception);
         } catch (Throwable $exception) {
-            throw new GeminiException('Unexpected error while contacting Gemini API: '.$exception->getMessage(), 0, $exception);
+            throw new GeminiException('Unexpected error while contacting Gemini API: '.$exception->getMessage(), null, $exception);
         }
 
         if ($response->status() === 401 || $response->status() === 403) {
-            throw new GeminiException('Gemini API rejected the API key. Check GEMINI_API_KEY in your .env file.');
+            throw new GeminiException('Gemini API rejected the API key. Check GEMINI_API_KEY in your .env file.', $response->status());
         }
 
         if ($response->status() === 429) {
-            throw new GeminiException('Gemini API rate limit reached. Please wait a moment and try again.');
+            throw new GeminiException('Gemini API rate limit reached. Please wait a moment and try again.', 429);
         }
 
         if ($response->failed()) {
             $apiMessage = $response->json('error.message');
             $detail = is_string($apiMessage) && $apiMessage !== '' ? $apiMessage : "HTTP {$response->status()}";
 
-            throw new GeminiException("Gemini API request failed: {$detail}");
+            throw new GeminiException("Gemini API request failed: {$detail}", $response->status());
         }
 
         $json = $response->json();
@@ -534,6 +546,26 @@ PROMPT;
         }
 
         return $json;
+    }
+
+    /**
+     * Build reliable HTTP client transport options (IPv4 + Windows native CA store).
+     *
+     * @return array<string, mixed>
+     */
+    private function httpTransportOptions(): array
+    {
+        $options = [
+            'force_ip_resolve' => 'v4',
+        ];
+
+        if (PHP_OS_FAMILY === 'Windows' && defined('CURLSSLOPT_NATIVE_CA')) {
+            $options['curl'] = [
+                CURLOPT_SSL_OPTIONS => CURLSSLOPT_NATIVE_CA,
+            ];
+        }
+
+        return $options;
     }
 
     /**

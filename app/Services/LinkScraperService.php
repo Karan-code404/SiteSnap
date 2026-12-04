@@ -62,7 +62,13 @@ class LinkScraperService
     public function scrapeUrl(string $url): array
     {
         try {
+            $options = ['force_ip_resolve' => 'v4'];
+            if (PHP_OS_FAMILY === 'Windows' && defined('CURLSSLOPT_NATIVE_CA')) {
+                $options['curl'] = [CURLOPT_SSL_OPTIONS => CURLSSLOPT_NATIVE_CA];
+            }
+
             $response = Http::timeout(self::REQUEST_TIMEOUT_SECONDS)
+                ->withOptions($options)
                 ->withHeaders([
                     'User-Agent' => self::USER_AGENT,
                     'Accept' => 'text/html,application/xhtml+xml,application/xml;q=0.9,*/*;q=0.8',
