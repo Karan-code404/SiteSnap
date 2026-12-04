@@ -25,7 +25,7 @@ class StageFourGeminiVerificationTest extends TestCase
         $response = $this->post(route('businesses.analyze', $business));
 
         $response->assertRedirect(route('businesses.review', $business));
-        $response->assertSessionHas('error', 'GEMINI_API_KEY is not configured. Add a valid Gemini API key in your .env file before analyzing.');
+        $response->assertSessionHas('error', 'GEMINI_API_KEY is not configured. Add a valid Gemini API key in your .env file before continuing.');
 
         $business->refresh();
         $this->assertSame(Business::STATUS_DRAFT, $business->status);

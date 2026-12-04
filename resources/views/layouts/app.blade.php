@@ -59,6 +59,11 @@
                             <span>{{ $workflowBusiness->city }}</span>
                         </div>
 
+                        @php
+                            $hasSections = $workflowBusiness->relationLoaded('sections')
+                                ? $workflowBusiness->sections->isNotEmpty()
+                                : $workflowBusiness->sections()->exists();
+                        @endphp
                         <ol class="workflow-steps">
                             <li class="workflow-step {{ $currentStep === 1 ? 'is-active' : 'is-complete' }}">
                                 <a href="{{ route('home') }}">1. Business Inputs</a>
@@ -66,15 +71,19 @@
                             <li class="workflow-step {{ $currentStep === 2 ? 'is-active' : ($currentStep > 2 ? 'is-complete' : '') }}">
                                 <a href="{{ route('businesses.review', $workflowBusiness) }}">2. Data &amp; Sources</a>
                             </li>
-                            <li class="workflow-step {{ $currentStep === 3 ? 'is-active' : ($workflowBusiness->status !== \App\Models\Business::STATUS_DRAFT ? 'is-complete' : 'is-upcoming') }}">
-                                @if ($currentStep === 3 || $workflowBusiness->status !== \App\Models\Business::STATUS_DRAFT)
+                            <li class="workflow-step {{ $currentStep === 3 ? 'is-active' : ($currentStep > 3 || $workflowBusiness->status !== \App\Models\Business::STATUS_DRAFT ? 'is-complete' : 'is-upcoming') }}">
+                                @if ($currentStep >= 3 || $workflowBusiness->status !== \App\Models\Business::STATUS_DRAFT)
                                     <a href="{{ route('businesses.verify', $workflowBusiness) }}">3. Verify &amp; Resolve</a>
                                 @else
                                     <span>3. Verify &amp; Resolve</span>
                                 @endif
                             </li>
-                            <li class="workflow-step is-upcoming">
-                                <span>4. Website Editor</span>
+                            <li class="workflow-step {{ $currentStep === 4 ? 'is-active' : ($hasSections ? 'is-complete' : 'is-upcoming') }}">
+                                @if ($currentStep === 4 || $hasSections)
+                                    <a href="{{ route('businesses.editor', $workflowBusiness) }}">4. Website Editor</a>
+                                @else
+                                    <span>4. Website Editor</span>
+                                @endif
                             </li>
                         </ol>
                     </div>

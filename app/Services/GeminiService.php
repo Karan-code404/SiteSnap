@@ -4,7 +4,11 @@ namespace App\Services;
 
 use App\Exceptions\GeminiException;
 use App\Models\Business;
+use App\Models\BusinessAsset;
+use App\Models\WebsiteSection;
+use Illuminate\Database\Eloquent\Collection;
 use Illuminate\Http\Client\ConnectionException;
+use Illuminate\Support\Facades\DB;
 use Illuminate\Support\Facades\Http;
 use Throwable;
 
@@ -38,15 +42,7 @@ class GeminiService
      */
     public function analyzeBusiness(Business $business): array
     {
-        $apiKey = trim((string) config('services.gemini.api_key'));
-        if ($apiKey === '') {
-            throw new GeminiException('GEMINI_API_KEY is not configured. Add a valid Gemini API key in your .env file before analyzing.');
-        }
-
-        $model = trim((string) config('services.gemini.model', 'gemini-2.5-flash'));
-        if ($model === '') {
-            $model = 'gemini-2.5-flash';
-        }
+        ['api_key' => $apiKey, 'model' => $model] = $this->resolveApiConfig();
 
         $business->loadMissing('assets');
 
@@ -59,6 +55,140 @@ class GeminiService
             'verified_facts' => $reconciled['verified_facts'],
             'conflicts' => $reconciled['conflicts'],
             'missing_questions' => $reconciled['missing_questions'],
+        ];
+    }
+
+    /**
+     * Generate 5 structured website sections strictly from verified_data and persist them in website_sections.
+     *
+     * @return Collection<int, WebsiteSection>
+     */
+    public function generateWebsiteSections(Business $business): Collection
+    {
+        ['api_key' => $apiKey, 'model' => $model] = $this->resolveApiConfig();
+
+        $verified = is_array($business->verified_data) ? $business->verified_data : [];
+        if (empty($verified['business_name'])) {
+            $verified['business_name'] = $business->name;
+        }
+        if (empty($verified['city'])) {
+            $verified['city'] = $business->city;
+        }
+
+        $photos = $business->assets()
+            ->where('type', BusinessAsset::TYPE_PHOTO)
+            ->get(['id', 'file_path', 'original_name'])
+            ->map(static fn (BusinessAsset $asset): array => [
+                'id' => $asset->id,
+                'original_name' => $asset->original_name,
+                'file_path' => $asset->file_path,
+            ])
+            ->values()
+            ->all();
+
+        $systemPrompt = <<<'PROMPT'
+You are an editorial website copywriter for SiteSnap.
+GOLDEN RULE: Generate website copy strictly from the verified facts provided. NEVER invent phone numbers, addresses, prices, opening hours, reviews, testimonials, or services that are not in the input. If a detail is null or missing, leave that field empty/null in JSON.
+
+Return ONLY valid JSON (no markdown, no explanation) with these exact 5 top-level keys:
+{
+  "hero": {
+    "headline": "Clear, authentic headline grounded in the business name, city, or verified tagline",
+    "subheadline": "Concise 1-2 sentence value proposition from verified facts or null",
+    "cta_text": "Short action label e.g. Contact Us or View Offerings"
+  },
+  "about": {
+    "heading": "About Us",
+    "story": "Editorial paragraph written strictly from verified description/facts or null",
+    "highlights": ["Only factual highlights present in verified input"]
+  },
+  "services": {
+    "heading": "Services & Offerings",
+    "items": [
+      {"name": "Exact verified service/item name", "price": "Exact verified price or null", "description": "Short verified description or null"}
+    ]
+  },
+  "gallery": {
+    "heading": "Photo Gallery",
+    "caption": "Brief factual caption referencing the business photos or null"
+  },
+  "contact": {
+    "heading": "Visit & Contact",
+    "phone": "Exact verified phone or null",
+    "email": "Exact verified email or null",
+    "address": "Exact verified address or null",
+    "hours": "Exact verified opening hours or null",
+    "social_links": ["Exact verified social URLs"]
+  }
+}
+
+Rules:
+- If verified_facts.services is empty, return "items": [] for services.
+- Never fabricate prices, ratings, awards, founding years, or contact details not present in the input.
+- Keep copy natural, concise, and free of hype or filler.
+PROMPT;
+
+        $inputJson = json_encode([
+            'verified_facts' => $verified,
+            'uploaded_photos' => $photos,
+        ], JSON_UNESCAPED_SLASHES | JSON_UNESCAPED_UNICODE | JSON_PRETTY_PRINT);
+
+        $payload = [
+            'systemInstruction' => [
+                'parts' => [
+                    ['text' => $systemPrompt],
+                ],
+            ],
+            'contents' => [
+                [
+                    'role' => 'user',
+                    'parts' => [
+                        ['text' => "Verified business input:\n{$inputJson}"],
+                    ],
+                ],
+            ],
+            'generationConfig' => [
+                'responseMimeType' => 'application/json',
+                'temperature' => 0.2,
+            ],
+        ];
+
+        $responseData = $this->callGemini($model, $apiKey, $payload);
+        $rawJson = $this->extractResponseText($responseData);
+        $decoded = $this->decodeStrictJson($rawJson);
+        $sectionsPayload = $this->normalizeSectionsPayload($decoded, $verified, $business);
+
+        return DB::transaction(function () use ($business, $sectionsPayload): Collection {
+            $business->sections()->delete();
+
+            foreach ($sectionsPayload as $sectionData) {
+                $business->sections()->create($sectionData);
+            }
+
+            return $business->sections()->get();
+        });
+    }
+
+    /**
+     * Resolve and validate Gemini API configuration.
+     *
+     * @return array{api_key: string, model: string}
+     */
+    private function resolveApiConfig(): array
+    {
+        $apiKey = trim((string) config('services.gemini.api_key'));
+        if ($apiKey === '') {
+            throw new GeminiException('GEMINI_API_KEY is not configured. Add a valid Gemini API key in your .env file before continuing.');
+        }
+
+        $model = trim((string) config('services.gemini.model', 'gemini-2.5-flash'));
+        if ($model === '') {
+            $model = 'gemini-2.5-flash';
+        }
+
+        return [
+            'api_key' => $apiKey,
+            'model' => $model,
         ];
     }
 
@@ -496,6 +626,157 @@ PROMPT;
             'conflicts' => $conflicts,
             'missing_questions' => $missingQuestions,
         ];
+    }
+
+    /**
+     * Normalize generated section JSON and enforce strict grounding against verified_data.
+     *
+     * @param  array<string, mixed>  $decoded
+     * @param  array<string, mixed>  $verified
+     * @return list<array{section_key: string, title: string, content: array<string, mixed>, sort_order: int}>
+     */
+    private function normalizeSectionsPayload(array $decoded, array $verified, Business $business): array
+    {
+        $rawHero = is_array($decoded['hero'] ?? null) ? $decoded['hero'] : [];
+        $heroContent = [
+            'headline' => $this->nullableString($rawHero['headline'] ?? null)
+                ?? $this->nullableString($verified['business_name'] ?? null)
+                ?? $business->name,
+            'subheadline' => $this->nullableString($rawHero['subheadline'] ?? null)
+                ?? $this->nullableString($verified['tagline'] ?? null),
+            'cta_text' => $this->nullableString($rawHero['cta_text'] ?? null),
+        ];
+
+        $rawAbout = is_array($decoded['about'] ?? null) ? $decoded['about'] : [];
+        $highlights = [];
+        foreach ($rawAbout['highlights'] ?? [] as $highlight) {
+            if (is_string($highlight) && trim($highlight) !== '') {
+                $highlights[] = trim($highlight);
+            }
+        }
+        $aboutHeading = $this->nullableString($rawAbout['heading'] ?? null) ?? "About {$business->name}";
+        $aboutContent = [
+            'heading' => $aboutHeading,
+            'story' => $this->nullableString($rawAbout['story'] ?? null)
+                ?? $this->nullableString($verified['description'] ?? null),
+            'highlights' => $highlights,
+        ];
+
+        $rawServices = is_array($decoded['services'] ?? null) ? $decoded['services'] : [];
+        $verifiedServices = is_array($verified['services'] ?? null) ? $verified['services'] : [];
+        $serviceItems = $this->reconcileGeneratedServices($rawServices['items'] ?? [], $verifiedServices);
+        $servicesHeading = $this->nullableString($rawServices['heading'] ?? null) ?? 'Services & Offerings';
+        $servicesContent = [
+            'heading' => $servicesHeading,
+            'items' => $serviceItems,
+        ];
+
+        $rawGallery = is_array($decoded['gallery'] ?? null) ? $decoded['gallery'] : [];
+        $galleryHeading = $this->nullableString($rawGallery['heading'] ?? null) ?? 'Gallery';
+        $galleryContent = [
+            'heading' => $galleryHeading,
+            'caption' => $this->nullableString($rawGallery['caption'] ?? null),
+        ];
+
+        $rawContact = is_array($decoded['contact'] ?? null) ? $decoded['contact'] : [];
+        $verifiedSocials = [];
+        foreach ($verified['social_links'] ?? [] as $link) {
+            if (is_string($link) && trim($link) !== '') {
+                $verifiedSocials[] = trim($link);
+            }
+        }
+        $contactHeading = $this->nullableString($rawContact['heading'] ?? null) ?? 'Contact & Hours';
+        $contactContent = [
+            'heading' => $contactHeading,
+            'phone' => $this->nullableString($verified['phone'] ?? null),
+            'email' => $this->nullableString($verified['email'] ?? null),
+            'address' => $this->nullableString($verified['address'] ?? null),
+            'hours' => $this->nullableString($verified['hours'] ?? null),
+            'social_links' => array_values(array_unique($verifiedSocials)),
+        ];
+
+        return [
+            [
+                'section_key' => WebsiteSection::SECTION_HERO,
+                'title' => 'Hero',
+                'content' => $heroContent,
+                'sort_order' => 1,
+            ],
+            [
+                'section_key' => WebsiteSection::SECTION_ABOUT,
+                'title' => $aboutHeading,
+                'content' => $aboutContent,
+                'sort_order' => 2,
+            ],
+            [
+                'section_key' => WebsiteSection::SECTION_SERVICES,
+                'title' => $servicesHeading,
+                'content' => $servicesContent,
+                'sort_order' => 3,
+            ],
+            [
+                'section_key' => WebsiteSection::SECTION_GALLERY,
+                'title' => $galleryHeading,
+                'content' => $galleryContent,
+                'sort_order' => 4,
+            ],
+            [
+                'section_key' => WebsiteSection::SECTION_CONTACT,
+                'title' => $contactHeading,
+                'content' => $contactContent,
+                'sort_order' => 5,
+            ],
+        ];
+    }
+
+    /**
+     * Ensure generated services never invent items or prices absent from verified_data.
+     *
+     * @param  array<int, mixed>  $verifiedServices
+     * @return list<array{name: string, price: ?string, description: ?string}>
+     */
+    private function reconcileGeneratedServices(mixed $generatedItems, array $verifiedServices): array
+    {
+        if (empty($verifiedServices)) {
+            return [];
+        }
+
+        $verifiedByName = [];
+        foreach ($verifiedServices as $service) {
+            if (! is_array($service) || empty($service['name'])) {
+                continue;
+            }
+            $verifiedByName[mb_strtolower(trim((string) $service['name']))] = [
+                'name' => trim((string) $service['name']),
+                'price' => $this->nullableString($service['price'] ?? null),
+                'description' => $this->nullableString($service['description'] ?? null),
+            ];
+        }
+
+        if (empty($verifiedByName)) {
+            return [];
+        }
+
+        $items = [];
+        if (is_array($generatedItems)) {
+            foreach ($generatedItems as $item) {
+                if (! is_array($item) || empty($item['name'])) {
+                    continue;
+                }
+                $key = mb_strtolower(trim((string) $item['name']));
+                if (! isset($verifiedByName[$key])) {
+                    continue;
+                }
+                $verifiedItem = $verifiedByName[$key];
+                $items[] = [
+                    'name' => $verifiedItem['name'],
+                    'price' => $verifiedItem['price'],
+                    'description' => $verifiedItem['description'] ?? $this->nullableString($item['description'] ?? null),
+                ];
+            }
+        }
+
+        return ! empty($items) ? $items : array_values($verifiedByName);
     }
 
     private function nullableString(mixed $value): ?string

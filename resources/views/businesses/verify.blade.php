@@ -59,9 +59,19 @@
                         Proceed to build the site sections strictly from these confirmed facts.
                     </div>
                 </div>
-                <button type="button" class="btn btn-primary" disabled title="Coming in Stage 5">
-                    Build Website with AI
-                </button>
+                <div class="actions-row">
+                    <form action="{{ route('businesses.generate', $business) }}" method="POST" class="generate-site-form">
+                        @csrf
+                        <button type="submit" class="btn btn-primary generate-site-btn">
+                            Build Website with AI
+                        </button>
+                    </form>
+                    @if ($business->sections()->exists())
+                        <a href="{{ route('businesses.editor', $business) }}" class="btn btn-secondary">
+                            Open Website Editor
+                        </a>
+                    @endif
+                </div>
             </div>
         @endif
     </section>
@@ -304,9 +314,12 @@
         @if ($isReady)
             <hr class="divider">
             <div class="actions-row" style="justify-content: space-between;">
-                <button type="button" class="btn btn-primary" disabled title="Coming in Stage 5">
-                    Build Website with AI
-                </button>
+                <form action="{{ route('businesses.generate', $business) }}" method="POST" class="generate-site-form">
+                    @csrf
+                    <button type="submit" class="btn btn-primary generate-site-btn">
+                        Build Website with AI
+                    </button>
+                </form>
                 <a href="{{ route('businesses.review', $business) }}" class="btn btn-secondary">
                     Back to Data &amp; Sources
                 </a>
@@ -314,3 +327,17 @@
         @endif
     </section>
 @endsection
+
+@push('scripts')
+    <script>
+        document.querySelectorAll('.generate-site-form').forEach(function (form) {
+            form.addEventListener('submit', function () {
+                const btn = form.querySelector('.generate-site-btn');
+                if (btn) {
+                    btn.disabled = true;
+                    btn.textContent = 'Building website with AI...';
+                }
+            });
+        });
+    </script>
+@endpush
