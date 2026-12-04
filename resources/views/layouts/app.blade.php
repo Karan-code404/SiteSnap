@@ -32,7 +32,7 @@
     <footer class="site-footer">
         <div class="container site-footer-inner">
             <span>SiteSnap — Fact-grounded website builder</span>
-            <span>Stage 1 &middot; Base Foundation</span>
+            <span>Confirmed facts only</span>
         </div>
     </footer>
 
