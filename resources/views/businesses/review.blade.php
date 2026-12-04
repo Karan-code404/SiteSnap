@@ -9,6 +9,12 @@
         </div>
     @endif
 
+    @if (session('error'))
+        <div class="alert-error" role="alert">
+            {{ session('error') }}
+        </div>
+    @endif
+
     @if ($errors->any())
         <div class="alert-error" role="alert">
             <strong>Please check your submission:</strong>
@@ -252,12 +258,37 @@
 
         <div class="actions-row" style="justify-content: space-between;">
             <div class="actions-row">
-                <button type="button" class="btn btn-primary" disabled title="Coming in Stage 4">
-                    Next: Analyze with AI &amp; Check Conflicts
-                </button>
-                <span class="text-sm text-muted">Stage 4 will verify facts and flag any conflicting details.</span>
+                <form action="{{ route('businesses.analyze', $business) }}" method="POST" id="analyze-form">
+                    @csrf
+                    <button type="submit" class="btn btn-primary" id="analyze-submit-btn">
+                        Next: Analyze with AI &amp; Check Conflicts
+                    </button>
+                </form>
+
+                @if ($business->status !== \App\Models\Business::STATUS_DRAFT)
+                    <a href="{{ route('businesses.verify', $business) }}" class="btn btn-secondary">
+                        Open Step 3: Verify &amp; Resolve
+                    </a>
+                @endif
             </div>
             <a href="{{ route('home') }}" class="btn btn-secondary">Back to Form</a>
         </div>
     </section>
 @endsection
+
+@push('scripts')
+    <script>
+        (function () {
+            const form = document.getElementById('analyze-form');
+            const btn = document.getElementById('analyze-submit-btn');
+            if (!form || !btn) {
+                return;
+            }
+
+            form.addEventListener('submit', function () {
+                btn.disabled = true;
+                btn.textContent = 'Analyzing sources & searching web...';
+            });
+        })();
+    </script>
+@endpush

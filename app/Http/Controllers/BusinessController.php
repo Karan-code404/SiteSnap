@@ -2,10 +2,12 @@
 
 namespace App\Http\Controllers;
 
+use App\Exceptions\GeminiException;
 use App\Http\Requests\StoreBusinessRequest;
 use App\Models\Business;
 use App\Models\BusinessAsset;
 use App\Services\FileExtractionService;
+use App\Services\GeminiService;
 use App\Services\LinkScraperService;
 use Illuminate\Http\RedirectResponse;
 use Illuminate\Http\Request;
@@ -165,6 +167,134 @@ class BusinessController extends Controller
         return redirect()
             ->route('businesses.review', $business)
             ->with('status', "Saved manual details for {$url}.");
+    }
+
+    /**
+     * Run the 2-step Gemini web search + Golden Rule fact reconciliation pipeline.
+     */
+    public function analyze(Business $business, GeminiService $geminiService): RedirectResponse
+    {
+        try {
+            $analysis = $geminiService->analyzeBusiness($business);
+        } catch (GeminiException $exception) {
+            return redirect()
+                ->route('businesses.review', $business)
+                ->with('error', $exception->getMessage());
+        } catch (Throwable $exception) {
+            return redirect()
+                ->route('businesses.review', $business)
+                ->with('error', 'Unable to analyze sources right now: '.$exception->getMessage());
+        }
+
+        $hasClarifications = ! empty($analysis['possible_matches'])
+            || ! empty($analysis['conflicts'])
+            || ! empty($analysis['missing_questions']);
+
+        $business->update([
+            'verified_data' => $analysis['verified_facts'],
+            'conflicts' => [
+                'possible_matches' => $analysis['possible_matches'],
+                'conflicts' => $analysis['conflicts'],
+                'missing_questions' => $analysis['missing_questions'],
+            ],
+            'status' => $hasClarifications
+                ? Business::STATUS_NEEDS_CLARIFICATION
+                : Business::STATUS_READY,
+        ]);
+
+        return redirect()
+            ->route('businesses.verify', $business)
+            ->with('status', $hasClarifications
+                ? 'AI analysis complete. Please review and resolve the items below.'
+                : 'AI analysis complete. All facts verified with no conflicts.');
+    }
+
+    /**
+     * Show Step 3: Verify & Resolve screen.
+     */
+    public function showVerify(Business $business): View
+    {
+        return view('businesses.verify', [
+            'business' => $business,
+            'workflowBusiness' => $business,
+            'workflowStep' => 3,
+        ]);
+    }
+
+    /**
+     * Merge user match selection, conflict resolutions, and missing-field answers into verified_data.
+     */
+    public function verify(Request $request, Business $business): RedirectResponse
+    {
+        $validated = $request->validate([
+            'selected_match' => ['nullable', 'integer', 'min:0'],
+            'conflict_choices' => ['nullable', 'array'],
+            'conflict_choices.*' => ['nullable', 'string', 'max:2000'],
+            'conflict_custom' => ['nullable', 'array'],
+            'conflict_custom.*' => ['nullable', 'string', 'max:2000'],
+            'missing_answers' => ['nullable', 'array'],
+            'missing_answers.*' => ['nullable', 'string', 'max:2000'],
+        ]);
+
+        $verifiedData = is_array($business->verified_data) ? $business->verified_data : [];
+        $conflictsPayload = is_array($business->conflicts) ? $business->conflicts : [];
+
+        $possibleMatches = $conflictsPayload['possible_matches'] ?? [];
+        if (isset($validated['selected_match']) && isset($possibleMatches[(int) $validated['selected_match']])) {
+            $match = $possibleMatches[(int) $validated['selected_match']];
+            $verifiedData['selected_match'] = $match;
+            if (! empty($match['name'])) {
+                $verifiedData['business_name'] = $match['name'];
+            }
+            if (! empty($match['address']) && empty($verifiedData['address'])) {
+                $verifiedData['address'] = $match['address'];
+            }
+        }
+
+        $conflictChoices = $validated['conflict_choices'] ?? [];
+        $conflictCustom = $validated['conflict_custom'] ?? [];
+
+        foreach ($conflictsPayload['conflicts'] ?? [] as $conflict) {
+            if (! is_array($conflict) || empty($conflict['field'])) {
+                continue;
+            }
+            $field = (string) $conflict['field'];
+            $choice = $conflictChoices[$field] ?? null;
+            $customValue = isset($conflictCustom[$field]) ? trim((string) $conflictCustom[$field]) : '';
+
+            if ($choice === '__custom__') {
+                if ($customValue !== '') {
+                    $verifiedData[$field] = $customValue;
+                }
+            } elseif (is_string($choice) && trim($choice) !== '') {
+                $verifiedData[$field] = trim($choice);
+            } elseif ($customValue !== '') {
+                $verifiedData[$field] = $customValue;
+            }
+        }
+
+        $missingAnswers = $validated['missing_answers'] ?? [];
+        foreach ($conflictsPayload['missing_questions'] ?? [] as $question) {
+            if (! is_array($question) || empty($question['field'])) {
+                continue;
+            }
+            $field = (string) $question['field'];
+            $answer = isset($missingAnswers[$field]) ? trim((string) $missingAnswers[$field]) : '';
+
+            if ($answer !== '') {
+                $verifiedData[$field] = $answer;
+            }
+        }
+
+        $business->update([
+            'verified_data' => $verifiedData,
+            'conflicts' => null,
+            'status' => Business::STATUS_READY,
+        ]);
+
+        return redirect()
+            ->route('businesses.verify', $business)
+            ->with('status', 'All verified facts have been saved. Your website is ready to build.');
     }
 
     /**

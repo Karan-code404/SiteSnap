@@ -799,6 +799,75 @@ textarea.form-control {
     text-overflow: ellipsis;
 }
 
+.alert-success {
+    background-color: var(--color-success-bg);
+    border: 1px solid var(--color-success-border);
+    border-radius: var(--radius-md);
+    color: var(--color-success);
+    padding: 0.875rem 1.125rem;
+    margin-bottom: 1.5rem;
+    font-size: 0.875rem;
+    font-weight: 500;
+}
+
+.radio-card-list {
+    display: flex;
+    flex-direction: column;
+    gap: 0.625rem;
+}
+
+.radio-card {
+    display: flex;
+    align-items: flex-start;
+    gap: 0.75rem;
+    background-color: var(--color-surface);
+    border: 1px solid var(--color-border);
+    border-radius: var(--radius-md);
+    padding: 0.875rem 1rem;
+    cursor: pointer;
+}
+
+.radio-card:hover {
+    border-color: var(--color-accent-border);
+}
+
+.radio-card input[type="radio"] {
+    margin-top: 0.25rem;
+    accent-color: var(--color-accent);
+    flex: 0 0 auto;
+}
+
+.radio-card-content {
+    flex: 1 1 auto;
+    min-width: 0;
+}
+
+.radio-card-header {
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    flex-wrap: wrap;
+    gap: 0.5rem;
+}
+
+.conflict-block {
+    padding: 1.125rem;
+    background-color: var(--color-bg);
+    border: 1px solid var(--color-border);
+    border-radius: var(--radius-md);
+    margin-bottom: 1rem;
+}
+
+.conflict-block:last-child {
+    margin-bottom: 0;
+}
+
+.facts-list {
+    display: grid;
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+    gap: 0.875rem;
+}
+
 @media (max-width: 860px) {
     .app-shell {
         flex-direction: column;
@@ -841,7 +910,8 @@ textarea.form-control {
 
     .form-grid-2,
     .meta-grid,
-    .photo-grid {
+    .photo-grid,
+    .facts-list {
         grid-template-columns: 1fr;
     }
 

@@ -9,3 +9,6 @@ Route::post('/businesses', [BusinessController::class, 'store'])->name('business
 Route::get('/businesses/{business}/review', [BusinessController::class, 'review'])->name('businesses.review');
 Route::post('/businesses/{business}/extract', [BusinessController::class, 'extract'])->name('businesses.extract');
 Route::post('/businesses/{business}/manual-fallback', [BusinessController::class, 'saveManualFallback'])->name('businesses.manual-fallback');
+Route::post('/businesses/{business}/analyze', [BusinessController::class, 'analyze'])->name('businesses.analyze');
+Route::get('/businesses/{business}/verify', [BusinessController::class, 'showVerify'])->name('businesses.verify');
+Route::post('/businesses/{business}/verify', [BusinessController::class, 'verify'])->name('businesses.verify.store');
