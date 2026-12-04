@@ -58,14 +58,17 @@
 
         <div class="form-group">
             <label for="password" class="form-label">Password</label>
-            <input
-                type="password"
-                id="password"
-                name="password"
-                class="form-control @error('password') is-invalid @enderror"
-                placeholder="Minimum 8 characters"
-                required
-            >
+            <div class="password-input-wrap">
+                <input
+                    type="password"
+                    id="password"
+                    name="password"
+                    class="form-control @error('password') is-invalid @enderror"
+                    placeholder="Minimum 8 characters"
+                    required
+                >
+                @include('auth.partials.password-toggle', ['target' => 'password'])
+            </div>
             @error('password')
                 <p class="field-error">{{ $message }}</p>
             @enderror
@@ -73,14 +76,17 @@
 
         <div class="form-group">
             <label for="password_confirmation" class="form-label">Confirm password</label>
-            <input
-                type="password"
-                id="password_confirmation"
-                name="password_confirmation"
-                class="form-control"
-                placeholder="Re-enter your password"
-                required
-            >
+            <div class="password-input-wrap">
+                <input
+                    type="password"
+                    id="password_confirmation"
+                    name="password_confirmation"
+                    class="form-control"
+                    placeholder="Re-enter your password"
+                    required
+                >
+                @include('auth.partials.password-toggle', ['target' => 'password_confirmation'])
+            </div>
         </div>
 
         <button type="submit" class="btn btn-primary btn-block">Create Account</button>

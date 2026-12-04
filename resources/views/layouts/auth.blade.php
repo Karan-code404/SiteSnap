@@ -101,6 +101,26 @@
                 }
             });
         });
+
+        document.querySelectorAll('.js-toggle-password').forEach(function (button) {
+            button.addEventListener('click', function () {
+                const input = document.getElementById(button.dataset.target);
+                if (!input) {
+                    return;
+                }
+                const isShowing = input.type === 'text';
+                input.type = isShowing ? 'password' : 'text';
+                button.setAttribute('aria-pressed', isShowing ? 'false' : 'true');
+                button.setAttribute('aria-label', isShowing ? 'Show password' : 'Hide password');
+
+                const eye = button.querySelector('.icon-eye');
+                const eyeOff = button.querySelector('.icon-eye-off');
+                if (eye && eyeOff) {
+                    eye.hidden = !isShowing;
+                    eyeOff.hidden = isShowing;
+                }
+            });
+        });
     </script>
 </body>
 </html>

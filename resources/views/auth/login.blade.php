@@ -42,14 +42,17 @@
 
         <div class="form-group">
             <label for="password" class="form-label">Password</label>
-            <input
-                type="password"
-                id="password"
-                name="password"
-                class="form-control @error('password') is-invalid @enderror"
-                placeholder="Enter your password"
-                required
-            >
+            <div class="password-input-wrap">
+                <input
+                    type="password"
+                    id="password"
+                    name="password"
+                    class="form-control @error('password') is-invalid @enderror"
+                    placeholder="Enter your password"
+                    required
+                >
+                @include('auth.partials.password-toggle', ['target' => 'password'])
+            </div>
             @error('password')
                 <p class="field-error">{{ $message }}</p>
             @enderror

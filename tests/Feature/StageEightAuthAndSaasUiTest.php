@@ -57,12 +57,15 @@ class StageEightAuthAndSaasUiTest extends TestCase
         $login->assertSee('1-Click Public URL');
         $login->assertSee('Plus+Jakarta+Sans', false);
         $login->assertSee('Remember me');
+        $login->assertSee('js-toggle-password');
         $login->assertDontSee('Sign in with Google');
 
         $register = $this->get(route('register'));
         $register->assertStatus(200);
         $register->assertSee('Create your SiteSnap account');
         $register->assertSee('Confirm password');
+        $register->assertSee('data-target="password"', false);
+        $register->assertSee('data-target="password_confirmation"', false);
         $register->assertDontSee('Google');
     }
 
