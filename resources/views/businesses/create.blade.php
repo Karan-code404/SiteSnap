@@ -72,7 +72,7 @@
                         </div>
                     </div>
 
-                    <div class="form-group" style="margin-bottom: 0;">
+                    <div class="form-group">
                         <label for="notes" class="form-label">Business Notes &amp; Key Facts</label>
                         <textarea
                             id="notes"
@@ -81,6 +81,21 @@
                             placeholder="Opening hours, address, phone number, specialties, or any exact facts you want included."
                         >{{ old('notes') }}</textarea>
                         @error('notes')
+                            <p class="field-error">{{ $message }}</p>
+                        @enderror
+                    </div>
+
+                    <div class="form-group" style="margin-bottom: 0;">
+                        <label for="design_preference" class="form-label">Preferred Website Design &amp; Style (Optional)</label>
+                        <textarea
+                            id="design_preference"
+                            name="design_preference"
+                            class="form-control @error('design_preference') is-invalid @enderror"
+                            style="min-height: 4.75rem;"
+                            placeholder="e.g., Clean and minimal corporate look with sky blue accents, or warm and welcoming vibe for a local bakery..."
+                        >{{ old('design_preference') }}</textarea>
+                        <p class="form-hint">Guides copy tone, color theme, and layout style without inventing facts.</p>
+                        @error('design_preference')
                             <p class="field-error">{{ $message }}</p>
                         @enderror
                     </div>

@@ -29,6 +29,7 @@ class StoreBusinessRequest extends FormRequest
             'google_business_url' => ['nullable', 'url', 'max:2048'],
             'social_links' => ['nullable', 'string', 'max:5000'],
             'notes' => ['nullable', 'string', 'max:10000'],
+            'design_preference' => ['nullable', 'string', 'max:1000'],
             'pdfs' => ['nullable', 'array'],
             'pdfs.*' => ['file', 'mimes:pdf', 'max:10240'],
             'price_lists' => ['nullable', 'array'],

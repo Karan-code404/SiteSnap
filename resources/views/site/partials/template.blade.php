@@ -37,11 +37,15 @@
 
     $themeKey = is_array($business->verified_data) ? ($business->verified_data['theme_color'] ?? 'sky') : 'sky';
     $palette = \App\Models\Business::themePalette($themeKey);
+
+    $rawLayout = is_array($business->verified_data) ? ($business->verified_data['layout_style'] ?? 'modern') : 'modern';
+    $layoutStyle = in_array($rawLayout, ['modern', 'minimal', 'editorial'], true) ? $rawLayout : 'modern';
 @endphp
 
 <div
-    class="gen-site"
+    class="gen-site gen-layout-{{ $layoutStyle }}"
     data-theme="{{ $themeKey }}"
+    data-layout="{{ $layoutStyle }}"
     style="--site-accent: {{ $palette['accent'] }}; --site-accent-hover: {{ $palette['hover'] }}; --site-tint: {{ $palette['tint'] }}; --site-tint-border: {{ $palette['border'] }};"
 >
     <header class="gen-nav {{ $isEditable ? '' : 'gen-nav-sticky' }}">

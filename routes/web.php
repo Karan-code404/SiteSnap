@@ -33,6 +33,7 @@ Route::middleware('auth')->group(function (): void {
     Route::post('/businesses/{business}/publish', [WebsiteController::class, 'publish'])->name('businesses.publish');
     Route::post('/businesses/{business}/unpublish', [WebsiteController::class, 'unpublish'])->name('businesses.unpublish');
     Route::post('/businesses/{business}/theme', [WebsiteController::class, 'updateTheme'])->name('businesses.theme');
+    Route::delete('/businesses/{business}', [BusinessController::class, 'destroy'])->name('businesses.destroy');
 });
 
 Route::get('/site/{slug}', [WebsiteController::class, 'publicSite'])->name('site.public');

@@ -77,6 +77,7 @@ class GeminiService
         ['api_key' => $apiKey, 'model' => $model] = $this->resolveApiConfig();
 
         $verified = $this->verifiedFactsWithDefaults($business);
+        $designPreference = $this->nullableString($business->raw_inputs['design_preference'] ?? null);
 
         $photos = $business->assets()
             ->where('type', BusinessAsset::TYPE_PHOTO)
@@ -91,10 +92,14 @@ class GeminiService
 
         $systemPrompt = <<<'PROMPT'
 You are an editorial website copywriter for SiteSnap.
-GOLDEN RULE: Generate website copy strictly from the verified facts provided. NEVER invent phone numbers, addresses, prices, opening hours, reviews, testimonials, or services that are not in the input. If a detail is null or missing, leave that field empty/null in JSON.
+GOLDEN RULE: Generate website copy strictly from the verified facts provided. NEVER invent phone numbers, addresses, prices, opening hours, reviews, testimonials, or services that are not in the input. If a detail is null or missing, leave that field empty/null in JSON. Design preference ONLY affects copy tone, color theme, and layout style — NEVER invent business facts.
 
-Return ONLY valid JSON (no markdown, no explanation) with these exact 5 top-level keys:
+Return ONLY valid JSON (no markdown, no explanation) with these exact 6 top-level keys:
 {
+  "design": {
+    "theme_color": "sky|emerald|indigo|amber|rose",
+    "layout_style": "modern|minimal|editorial"
+  },
   "hero": {
     "headline": "Clear, authentic headline grounded in the business name, city, or verified tagline",
     "subheadline": "Concise 1-2 sentence value proposition from verified facts or null",
@@ -126,6 +131,8 @@ Return ONLY valid JSON (no markdown, no explanation) with these exact 5 top-leve
 }
 
 Rules:
+- Choose "design.theme_color" from ["sky", "emerald", "indigo", "amber", "rose"] and "design.layout_style" from ["modern", "minimal", "editorial"] to best match design_preference (default to "sky" and "modern" if none provided).
+- Tailor the copy tone of headlines, story, and captions to match design_preference without inventing any facts.
 - If verified_facts.services is empty, return "items": [] for services.
 - Never fabricate prices, ratings, awards, founding years, or contact details not present in the input.
 - Keep copy natural, concise, and free of hype or filler.
@@ -134,6 +141,7 @@ PROMPT;
         $inputJson = json_encode([
             'verified_facts' => $verified,
             'uploaded_photos' => $photos,
+            'design_preference' => $designPreference,
         ], JSON_UNESCAPED_SLASHES | JSON_UNESCAPED_UNICODE | JSON_PRETTY_PRINT);
 
         $payload = [
@@ -160,8 +168,16 @@ PROMPT;
         $rawJson = $this->extractResponseText($responseData);
         $decoded = $this->decodeStrictJson($rawJson);
         $sectionsPayload = $this->normalizeSectionsPayload($decoded, $verified, $business);
+        $designChoice = $this->normalizeDesignChoice($decoded['design'] ?? []);
 
-        return DB::transaction(function () use ($business, $sectionsPayload): Collection {
+        return DB::transaction(function () use ($business, $sectionsPayload, $designChoice): Collection {
+            $verifiedData = is_array($business->verified_data) ? $business->verified_data : [];
+            $verifiedData['layout_style'] = $designChoice['layout_style'];
+            if (! ($verifiedData['theme_manual_override'] ?? false)) {
+                $verifiedData['theme_color'] = $designChoice['theme_color'];
+            }
+            $business->update(['verified_data' => $verifiedData]);
+
             $business->sections()->delete();
 
             foreach ($sectionsPayload as $sectionData) {
@@ -183,6 +199,7 @@ PROMPT;
         ['api_key' => $apiKey, 'model' => $model] = $this->resolveApiConfig();
 
         $verified = $this->verifiedFactsWithDefaults($business);
+        $designPreference = $this->nullableString($business->raw_inputs['design_preference'] ?? null);
         $sectionKey = $section->section_key;
         $schemaExample = $this->sectionSchemaDescription($sectionKey);
 
@@ -198,6 +215,8 @@ PROMPT;
             'verified_facts' => $verified,
             'section_key' => $sectionKey,
             'current_content' => $section->content ?? [],
+            'design_preference' => $designPreference,
+            'layout_style' => $verified['layout_style'] ?? 'modern',
             'instruction' => $this->nullableString($instruction),
         ];
 
@@ -956,6 +975,33 @@ PROMPT;
         }
 
         return ! empty($items) ? $items : array_values($verifiedByName);
+    }
+
+    /**
+     * Normalize AI-chosen theme_color and layout_style with safe defaults.
+     *
+     * @return array{theme_color: string, layout_style: string}
+     */
+    private function normalizeDesignChoice(mixed $rawDesign): array
+    {
+        $design = is_array($rawDesign) ? $rawDesign : [];
+
+        $theme = $this->nullableString($design['theme_color'] ?? null);
+        $allowedThemes = array_keys(Business::THEME_PALETTES);
+        $themeColor = $theme !== null && in_array(strtolower($theme), $allowedThemes, true)
+            ? strtolower($theme)
+            : 'sky';
+
+        $layout = $this->nullableString($design['layout_style'] ?? null);
+        $allowedLayouts = ['modern', 'minimal', 'editorial'];
+        $layoutStyle = $layout !== null && in_array(strtolower($layout), $allowedLayouts, true)
+            ? strtolower($layout)
+            : 'modern';
+
+        return [
+            'theme_color' => $themeColor,
+            'layout_style' => $layoutStyle,
+        ];
     }
 
     private function nullableString(mixed $value): ?string

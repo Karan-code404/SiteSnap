@@ -107,6 +107,7 @@ class BusinessSubmissionTest extends TestCase
                 'https://facebook.com/sharmasweets',
             ],
             'notes' => 'Open 8am to 10pm daily.',
+            'design_preference' => null,
         ], $business->raw_inputs);
 
         $response->assertRedirect(route('businesses.review', $business));

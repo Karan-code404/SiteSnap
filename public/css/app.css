@@ -582,6 +582,18 @@ code {
     flex: 0 0 auto;
 }
 
+.btn-danger-outline {
+    background-color: var(--color-bg);
+    color: var(--color-error);
+    border-color: var(--color-error-border);
+}
+
+.btn-danger-outline:hover {
+    background-color: var(--color-error-bg);
+    border-color: var(--color-error);
+    color: var(--color-error);
+}
+
 .btn-sm {
     padding: 0.4375rem 0.875rem;
     font-size: 0.8125rem;
@@ -1284,6 +1296,40 @@ textarea.form-control {
     color: var(--site-accent, #0284C7);
     background-color: var(--site-tint, #E0F2FE);
     border-color: var(--site-tint-border, #BAE6FD);
+}
+
+/* Generated Website Layout Styles */
+.gen-layout-minimal .gen-band {
+    padding: 4.25rem 0;
+    border-bottom-color: rgba(226, 232, 240, 0.75);
+}
+
+.gen-layout-minimal .gen-service-card,
+.gen-layout-minimal .gen-contact-card,
+.gen-layout-minimal .gen-gallery-card {
+    box-shadow: none;
+    border-color: rgba(226, 232, 240, 0.85);
+}
+
+.gen-layout-editorial .gen-brand-name,
+.gen-layout-editorial .gen-hero h1,
+.gen-layout-editorial .gen-section-heading {
+    font-family: 'Lora', Georgia, 'Times New Roman', serif;
+    letter-spacing: -0.015em;
+}
+
+.gen-layout-editorial .gen-band {
+    padding: 3.75rem 0;
+}
+
+.gen-layout-editorial .gen-section-heading {
+    padding-bottom: 0.5rem;
+    border-bottom: 1px solid var(--site-tint-border, #E2E8F0);
+    margin-bottom: 1.25rem;
+}
+
+.gen-layout-modern .gen-service-card {
+    box-shadow: var(--shadow-subtle);
 }
 
 .gen-nav-sticky {

@@ -85,6 +85,9 @@ class BusinessController extends Controller
                         'notes' => isset($validated['notes']) && trim($validated['notes']) !== ''
                             ? trim($validated['notes'])
                             : null,
+                        'design_preference' => isset($validated['design_preference']) && trim($validated['design_preference']) !== ''
+                            ? trim($validated['design_preference'])
+                            : null,
                     ],
                     'verified_data' => [],
                     'conflicts' => null,
@@ -212,8 +215,10 @@ class BusinessController extends Controller
             || ! empty($analysis['missing_questions']);
 
         $verifiedFacts = $analysis['verified_facts'];
-        if (isset($business->verified_data['theme_color'])) {
-            $verifiedFacts['theme_color'] = $business->verified_data['theme_color'];
+        foreach (['theme_color', 'theme_manual_override', 'layout_style'] as $preservedKey) {
+            if (isset($business->verified_data[$preservedKey])) {
+                $verifiedFacts[$preservedKey] = $business->verified_data[$preservedKey];
+            }
         }
 
         $business->update([
@@ -325,6 +330,21 @@ class BusinessController extends Controller
         return redirect()
             ->route('businesses.verify', $business)
             ->with('status', 'All verified facts have been saved. Your website is ready to build.');
+    }
+
+    /**
+     * Delete a business project and its uploaded storage directory.
+     */
+    public function destroy(Request $request, Business $business): RedirectResponse
+    {
+        $this->authorizeBusiness($request, $business);
+
+        Storage::disk('public')->deleteDirectory("businesses/{$business->id}");
+        $business->delete();
+
+        return redirect()
+            ->route('businesses.index')
+            ->with('status', 'Website deleted successfully.');
     }
 
     /**

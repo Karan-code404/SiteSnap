@@ -203,6 +203,7 @@ class WebsiteController extends Controller
 
         $verifiedData = is_array($business->verified_data) ? $business->verified_data : [];
         $verifiedData['theme_color'] = $validated['theme_color'];
+        $verifiedData['theme_manual_override'] = true;
 
         $business->update(['verified_data' => $verifiedData]);
 
