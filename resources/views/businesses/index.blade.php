@@ -16,16 +16,31 @@
 
     <div class="stats-grid" aria-label="Website summary">
         <div class="stat-card">
-            <div class="stat-label">Total Websites</div>
-            <div class="stat-value">{{ $summary['total'] ?? $businesses->count() }}</div>
+            <div>
+                <div class="stat-label">Total Websites</div>
+                <div class="stat-value stat-value-sky">{{ $summary['total'] ?? $businesses->count() }}</div>
+            </div>
+            <div class="stat-icon stat-icon-sky" aria-hidden="true">
+                <svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><rect x="3" y="3" width="7" height="7"/><rect x="14" y="3" width="7" height="7"/><rect x="14" y="14" width="7" height="7"/><rect x="3" y="14" width="7" height="7"/></svg>
+            </div>
         </div>
         <div class="stat-card">
-            <div class="stat-label">Published Live</div>
-            <div class="stat-value stat-value-sky">{{ $summary['published'] ?? $businesses->where('is_published', true)->count() }}</div>
+            <div>
+                <div class="stat-label">Published Live</div>
+                <div class="stat-value stat-value-emerald">{{ $summary['published'] ?? $businesses->where('is_published', true)->count() }}</div>
+            </div>
+            <div class="stat-icon stat-icon-emerald" aria-hidden="true">
+                <svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><circle cx="12" cy="12" r="10"/><path d="m9 12 2 2 4-4"/></svg>
+            </div>
         </div>
         <div class="stat-card">
-            <div class="stat-label">Needs Review</div>
-            <div class="stat-value">{{ $summary['needs_review'] ?? 0 }}</div>
+            <div>
+                <div class="stat-label">Needs Review</div>
+                <div class="stat-value stat-value-amber">{{ $summary['needs_review'] ?? 0 }}</div>
+            </div>
+            <div class="stat-icon stat-icon-amber" aria-hidden="true">
+                <svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><circle cx="12" cy="12" r="10"/><line x1="12" y1="8" x2="12" y2="12"/><line x1="12" y1="16" x2="12.01" y2="16"/></svg>
+            </div>
         </div>
     </div>
 
@@ -46,8 +61,13 @@
                         \App\Models\Business::STATUS_NEEDS_CLARIFICATION => 'badge-warning',
                         default => 'badge-sky',
                     };
+                    $cardAccentClass = match ($business->status) {
+                        \App\Models\Business::STATUS_PUBLISHED => 'business-card-published',
+                        \App\Models\Business::STATUS_NEEDS_CLARIFICATION => 'business-card-warning',
+                        default => 'business-card-sky',
+                    };
                 @endphp
-                <article class="business-card">
+                <article class="business-card {{ $cardAccentClass }}">
                     <div class="business-card-top">
                         <div>
                             <h2 class="business-card-title">{{ $business->name }}</h2>

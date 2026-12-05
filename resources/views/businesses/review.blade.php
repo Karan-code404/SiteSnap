@@ -260,8 +260,9 @@
             <div class="actions-row">
                 <form action="{{ route('businesses.analyze', $business) }}" method="POST" id="analyze-form" class="js-loading-form" data-loading-text="Analyzing sources &amp; searching web...">
                     @csrf
-                    <button type="submit" class="btn btn-primary" id="analyze-submit-btn">
-                        Next: Analyze with AI &amp; Check Conflicts
+                    <button type="submit" class="btn btn-ai" id="analyze-submit-btn">
+                        @include('partials.sparkle-icon')
+                        <span>Next: Analyze with AI &amp; Check Conflicts</span>
                     </button>
                 </form>
 

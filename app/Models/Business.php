@@ -41,6 +41,59 @@ class Business extends Model
         self::STATUS_PUBLISHED,
     ];
 
+    /** @var array<string, array{label: string, accent: string, hover: string, tint: string, border: string}> */
+    public const THEME_PALETTES = [
+        'sky' => [
+            'label' => 'Sky Blue',
+            'accent' => '#0284C7',
+            'hover' => '#0369A1',
+            'tint' => '#E0F2FE',
+            'border' => '#BAE6FD',
+        ],
+        'emerald' => [
+            'label' => 'Forest Emerald',
+            'accent' => '#059669',
+            'hover' => '#047857',
+            'tint' => '#D1FAE5',
+            'border' => '#A7F3D0',
+        ],
+        'indigo' => [
+            'label' => 'Royal Indigo',
+            'accent' => '#4F46E5',
+            'hover' => '#4338CA',
+            'tint' => '#EEF2FF',
+            'border' => '#C7D2FE',
+        ],
+        'amber' => [
+            'label' => 'Warm Amber',
+            'accent' => '#D97706',
+            'hover' => '#B45309',
+            'tint' => '#FEF3C7',
+            'border' => '#FDE68A',
+        ],
+        'rose' => [
+            'label' => 'Modern Rose',
+            'accent' => '#E11D48',
+            'hover' => '#BE123C',
+            'tint' => '#FFE4E6',
+            'border' => '#FECDD3',
+        ],
+    ];
+
+    /**
+     * Resolve the curated color palette for a generated business website.
+     *
+     * @return array{label: string, accent: string, hover: string, tint: string, border: string}
+     */
+    public static function themePalette(?string $key): array
+    {
+        if (is_string($key) && isset(self::THEME_PALETTES[$key])) {
+            return self::THEME_PALETTES[$key];
+        }
+
+        return self::THEME_PALETTES['sky'];
+    }
+
     /**
      * Get the attributes that should be cast.
      *

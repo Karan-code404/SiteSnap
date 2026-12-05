@@ -124,10 +124,11 @@ class StageThreeExtractionTest extends TestCase
 
         $reviewResponse = $this->get(route('businesses.review', $business));
         $reviewResponse->assertStatus(200);
-        $reviewResponse->assertSee('1. Business Inputs');
-        $reviewResponse->assertSee('2. Data &amp; Sources', false);
-        $reviewResponse->assertSee('3. Verify &amp; Resolve', false);
-        $reviewResponse->assertSee('4. Website Editor');
+        $reviewResponse->assertSee('Business Inputs');
+        $reviewResponse->assertSee('Data &amp; Sources', false);
+        $reviewResponse->assertSee('Verify &amp; Resolve', false);
+        $reviewResponse->assertSee('Website Editor');
+        $reviewResponse->assertSee('step-indicator');
         $reviewResponse->assertSee('Read Successfully');
         $reviewResponse->assertSee('Blocked by Site');
         $reviewResponse->assertSee("We couldn't read this link automatically. Paste your bio, services, or contact details here:", false);

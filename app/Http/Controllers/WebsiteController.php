@@ -10,6 +10,7 @@ use App\Services\GeminiService;
 use Illuminate\Http\RedirectResponse;
 use Illuminate\Http\Request;
 use Illuminate\Support\Str;
+use Illuminate\Validation\Rule;
 use Illuminate\Validation\ValidationException;
 use Illuminate\View\View;
 use Throwable;
@@ -187,6 +188,29 @@ class WebsiteController extends Controller
         return redirect()
             ->route('businesses.editor', $business)
             ->with('status', 'Website unpublished. The public URL is now offline.');
+    }
+
+    /**
+     * Save the selected curated theme color into verified_data.
+     */
+    public function updateTheme(Request $request, Business $business): RedirectResponse
+    {
+        $this->authorizeBusiness($request, $business);
+
+        $validated = $request->validate([
+            'theme_color' => ['required', 'string', Rule::in(array_keys(Business::THEME_PALETTES))],
+        ]);
+
+        $verifiedData = is_array($business->verified_data) ? $business->verified_data : [];
+        $verifiedData['theme_color'] = $validated['theme_color'];
+
+        $business->update(['verified_data' => $verifiedData]);
+
+        $label = Business::themePalette($validated['theme_color'])['label'];
+
+        return redirect()
+            ->route('businesses.editor', $business)
+            ->with('status', "Site theme updated to {$label}.");
     }
 
     /**

@@ -67,42 +67,51 @@
                             <span>{{ $workflowBusiness->city }}</span>
                         </div>
 
+                        @php
+                            $stepStates = [
+                                1 => $currentStep === 1 ? 'is-active' : 'is-complete',
+                                2 => $currentStep === 2 ? 'is-active' : ($currentStep > 2 ? 'is-complete' : ''),
+                                3 => $currentStep === 3 ? 'is-active' : ($currentStep > 3 || $workflowBusiness->status !== \App\Models\Business::STATUS_DRAFT ? 'is-complete' : 'is-upcoming'),
+                                4 => $currentStep === 4 ? 'is-active' : ($hasSections ? 'is-complete' : 'is-upcoming'),
+                            ];
+                            $checkSvg = '<svg width="11" height="11" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="3" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><polyline points="20 6 9 17 4 12"/></svg>';
+                        @endphp
                         <ol class="workflow-steps">
-                            <li class="workflow-step {{ $currentStep === 1 ? 'is-active' : 'is-complete' }}">
+                            <li class="workflow-step {{ $stepStates[1] }}">
                                 <a href="{{ route('home') }}">
-                                    <svg class="nav-icon" width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M11 4H4a2 2 0 0 0-2 2v14a2 2 0 0 0 2 2h14a2 2 0 0 0 2-2v-7"/><path d="M18.5 2.5a2.121 2.121 0 0 1 3 3L12 15l-4 1 1-4 9.5-9.5z"/></svg>
-                                    <span>1. Business Inputs</span>
+                                    <span class="step-indicator">{!! $stepStates[1] === 'is-complete' ? $checkSvg : '1' !!}</span>
+                                    <span>Business Inputs</span>
                                 </a>
                             </li>
-                            <li class="workflow-step {{ $currentStep === 2 ? 'is-active' : ($currentStep > 2 ? 'is-complete' : '') }}">
+                            <li class="workflow-step {{ $stepStates[2] }}">
                                 <a href="{{ route('businesses.review', $workflowBusiness) }}">
-                                    <svg class="nav-icon" width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M14.5 2H6a2 2 0 0 0-2 2v16a2 2 0 0 0 2 2h12a2 2 0 0 0 2-2V7.5L14.5 2z"/><polyline points="14 2 14 8 20 8"/></svg>
-                                    <span>2. Data &amp; Sources</span>
+                                    <span class="step-indicator">{!! $stepStates[2] === 'is-complete' ? $checkSvg : '2' !!}</span>
+                                    <span>Data &amp; Sources</span>
                                 </a>
                             </li>
-                            <li class="workflow-step {{ $currentStep === 3 ? 'is-active' : ($currentStep > 3 || $workflowBusiness->status !== \App\Models\Business::STATUS_DRAFT ? 'is-complete' : 'is-upcoming') }}">
+                            <li class="workflow-step {{ $stepStates[3] }}">
                                 @if ($currentStep >= 3 || $workflowBusiness->status !== \App\Models\Business::STATUS_DRAFT)
                                     <a href="{{ route('businesses.verify', $workflowBusiness) }}">
-                                        <svg class="nav-icon" width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M12 22s8-4 8-10V5l-8-3-8 3v7c0 6 8 10 8 10z"/><path d="m9 12 2 2 4-4"/></svg>
-                                        <span>3. Verify &amp; Resolve</span>
+                                        <span class="step-indicator">{!! $stepStates[3] === 'is-complete' ? $checkSvg : '3' !!}</span>
+                                        <span>Verify &amp; Resolve</span>
                                     </a>
                                 @else
                                     <span>
-                                        <svg class="nav-icon" width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M12 22s8-4 8-10V5l-8-3-8 3v7c0 6 8 10 8 10z"/><path d="m9 12 2 2 4-4"/></svg>
-                                        <span>3. Verify &amp; Resolve</span>
+                                        <span class="step-indicator">3</span>
+                                        <span>Verify &amp; Resolve</span>
                                     </span>
                                 @endif
                             </li>
-                            <li class="workflow-step {{ $currentStep === 4 ? 'is-active' : ($hasSections ? 'is-complete' : 'is-upcoming') }}">
+                            <li class="workflow-step {{ $stepStates[4] }}">
                                 @if ($currentStep === 4 || $hasSections)
                                     <a href="{{ route('businesses.editor', $workflowBusiness) }}">
-                                        <svg class="nav-icon" width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><rect x="3" y="3" width="18" height="18" rx="2"/><path d="M3 9h18"/></svg>
-                                        <span>4. Website Editor</span>
+                                        <span class="step-indicator">{!! $stepStates[4] === 'is-complete' ? $checkSvg : '4' !!}</span>
+                                        <span>Website Editor</span>
                                     </a>
                                 @else
                                     <span>
-                                        <svg class="nav-icon" width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><rect x="3" y="3" width="18" height="18" rx="2"/><path d="M3 9h18"/></svg>
-                                        <span>4. Website Editor</span>
+                                        <span class="step-indicator">4</span>
+                                        <span>Website Editor</span>
                                     </span>
                                 @endif
                             </li>

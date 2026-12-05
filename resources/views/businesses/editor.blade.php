@@ -42,8 +42,9 @@
         <div class="editor-toolbar-actions">
             <form action="{{ route('businesses.generate', $business) }}" method="POST" id="regenerate-site-form">
                 @csrf
-                <button type="submit" class="btn btn-secondary btn-sm" id="regenerate-site-btn">
-                    Regenerate Full Site
+                <button type="submit" class="btn btn-ai btn-sm" id="regenerate-site-btn">
+                    @include('partials.sparkle-icon')
+                    <span>Regenerate Full Site</span>
                 </button>
             </form>
 
@@ -71,6 +72,33 @@
                 </form>
             @endif
         </div>
+    </div>
+
+    @php
+        $activeTheme = $business->verified_data['theme_color'] ?? 'sky';
+    @endphp
+    <div class="theme-picker-bar" aria-label="Public website color theme">
+        <div>
+            <strong class="text-sm">Site Theme</strong>
+            <span class="text-xs text-muted" style="margin-left: 0.375rem;">Applies to your preview and public link</span>
+        </div>
+
+        <form action="{{ route('businesses.theme', $business) }}" method="POST" class="theme-swatch-list">
+            @csrf
+            @foreach (\App\Models\Business::THEME_PALETTES as $themeKey => $palette)
+                <button
+                    type="submit"
+                    name="theme_color"
+                    value="{{ $themeKey }}"
+                    class="theme-swatch-btn {{ $activeTheme === $themeKey ? 'is-active' : '' }}"
+                    style="--swatch-color: {{ $palette['accent'] }};"
+                    aria-pressed="{{ $activeTheme === $themeKey ? 'true' : 'false' }}"
+                >
+                    <span class="theme-swatch-dot" aria-hidden="true"></span>
+                    <span>{{ $palette['label'] }}</span>
+                </button>
+            @endforeach
+        </form>
     </div>
 
     @if ($business->is_published && $business->slug)
@@ -103,8 +131,9 @@
             </p>
             <form action="{{ route('businesses.generate', $business) }}" method="POST" id="empty-generate-form">
                 @csrf
-                <button type="submit" class="btn btn-primary" id="empty-generate-btn">
-                    Build Website with AI
+                <button type="submit" class="btn btn-ai" id="empty-generate-btn">
+                    @include('partials.sparkle-icon')
+                    <span>Build Website with AI</span>
                 </button>
             </form>
         </section>

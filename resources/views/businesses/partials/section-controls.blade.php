@@ -53,8 +53,9 @@
                     class="form-control"
                     placeholder="Optional tone/note, e.g., shorter or more formal"
                 >
-                <button type="submit" class="btn btn-primary btn-sm js-regen-section-btn">
-                    Regenerate with AI
+                <button type="submit" class="btn btn-ai btn-sm js-regen-section-btn">
+                    @include('partials.sparkle-icon')
+                    <span>Regenerate with AI</span>
                 </button>
                 <button
                     type="button"

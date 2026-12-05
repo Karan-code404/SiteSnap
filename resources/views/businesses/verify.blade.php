@@ -62,8 +62,9 @@
                 <div class="actions-row">
                     <form action="{{ route('businesses.generate', $business) }}" method="POST" class="generate-site-form">
                         @csrf
-                        <button type="submit" class="btn btn-primary generate-site-btn">
-                            Build Website with AI
+                        <button type="submit" class="btn btn-ai generate-site-btn">
+                            @include('partials.sparkle-icon')
+                            <span>Build Website with AI</span>
                         </button>
                     </form>
                     @if ($business->sections()->exists())
@@ -316,8 +317,9 @@
             <div class="actions-row" style="justify-content: space-between;">
                 <form action="{{ route('businesses.generate', $business) }}" method="POST" class="generate-site-form">
                     @csrf
-                    <button type="submit" class="btn btn-primary generate-site-btn">
-                        Build Website with AI
+                    <button type="submit" class="btn btn-ai generate-site-btn">
+                        @include('partials.sparkle-icon')
+                        <span>Build Website with AI</span>
                     </button>
                 </form>
                 <a href="{{ route('businesses.review', $business) }}" class="btn btn-secondary">

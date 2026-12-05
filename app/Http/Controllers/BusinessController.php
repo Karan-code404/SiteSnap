@@ -211,8 +211,13 @@ class BusinessController extends Controller
             || ! empty($analysis['conflicts'])
             || ! empty($analysis['missing_questions']);
 
+        $verifiedFacts = $analysis['verified_facts'];
+        if (isset($business->verified_data['theme_color'])) {
+            $verifiedFacts['theme_color'] = $business->verified_data['theme_color'];
+        }
+
         $business->update([
-            'verified_data' => $analysis['verified_facts'],
+            'verified_data' => $verifiedFacts,
             'conflicts' => [
                 'possible_matches' => $analysis['possible_matches'],
                 'conflicts' => $analysis['conflicts'],

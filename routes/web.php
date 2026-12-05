@@ -32,6 +32,7 @@ Route::middleware('auth')->group(function (): void {
     Route::post('/businesses/{business}/sections/{section}/regenerate', [WebsiteController::class, 'regenerateSection'])->name('businesses.sections.regenerate');
     Route::post('/businesses/{business}/publish', [WebsiteController::class, 'publish'])->name('businesses.publish');
     Route::post('/businesses/{business}/unpublish', [WebsiteController::class, 'unpublish'])->name('businesses.unpublish');
+    Route::post('/businesses/{business}/theme', [WebsiteController::class, 'updateTheme'])->name('businesses.theme');
 });
 
 Route::get('/site/{slug}', [WebsiteController::class, 'publicSite'])->name('site.public');

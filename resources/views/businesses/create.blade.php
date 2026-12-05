@@ -28,8 +28,15 @@
         <div class="create-two-col">
             <div class="create-col-main">
                 <section class="card">
-                    <h2 class="form-section-title">Basic Details</h2>
-                    <p class="form-section-subtitle">Core identity and verified notes about the business.</p>
+                    <div class="section-header-with-icon">
+                        <span class="section-icon-badge section-icon-sky" aria-hidden="true">
+                            <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M3 9l9-7 9 7v11a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2z"/><polyline points="9 22 9 12 15 12 15 22"/></svg>
+                        </span>
+                        <div>
+                            <h2 class="form-section-title" style="margin-bottom: 0;">Basic Details</h2>
+                            <p class="form-section-subtitle" style="margin-bottom: 0;">Core identity and verified notes about the business.</p>
+                        </div>
+                    </div>
 
                     <div class="form-grid-2">
                         <div class="form-group">
@@ -80,8 +87,15 @@
                 </section>
 
                 <section class="card">
-                    <h2 class="form-section-title">Online Links</h2>
-                    <p class="form-section-subtitle">Optional links to your Google profile or social pages.</p>
+                    <div class="section-header-with-icon">
+                        <span class="section-icon-badge section-icon-indigo" aria-hidden="true">
+                            <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M10 13a5 5 0 0 0 7.54.54l3-3a5 5 0 0 0-7.07-7.07l-1.72 1.71"/><path d="M14 11a5 5 0 0 0-7.54-.54l-3 3a5 5 0 0 0 7.07 7.07l1.71-1.71"/></svg>
+                        </span>
+                        <div>
+                            <h2 class="form-section-title" style="margin-bottom: 0;">Online Links</h2>
+                            <p class="form-section-subtitle" style="margin-bottom: 0;">Optional links to your Google profile or social pages.</p>
+                        </div>
+                    </div>
 
                     <div class="form-group">
                         <label for="google_business_url" class="form-label">Google Business Profile URL</label>
@@ -116,8 +130,15 @@
 
             <div class="create-col-files">
                 <section class="card">
-                    <h2 class="form-section-title">Files &amp; Photos</h2>
-                    <p class="form-section-subtitle">Drop brochures, menus, price lists, and real business photos.</p>
+                    <div class="section-header-with-icon">
+                        <span class="section-icon-badge section-icon-emerald" aria-hidden="true">
+                            <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M14.5 2H6a2 2 0 0 0-2 2v16a2 2 0 0 0 2 2h12a2 2 0 0 0 2-2V7.5L14.5 2z"/><polyline points="14 2 14 8 20 8"/></svg>
+                        </span>
+                        <div>
+                            <h2 class="form-section-title" style="margin-bottom: 0;">Files &amp; Photos</h2>
+                            <p class="form-section-subtitle" style="margin-bottom: 0;">Drop brochures, menus, price lists, and real business photos.</p>
+                        </div>
+                    </div>
 
                     <div class="form-group">
                         <label for="pdfs" class="form-label">Brochures / Business PDFs</label>
@@ -130,6 +151,7 @@
                                 accept=".pdf,application/pdf"
                                 multiple
                                 data-file-preview="pdfs-list"
+                                data-pill-class="file-pill-pdf"
                             >
                             <div class="dropzone-prompt">
                                 <span class="dropzone-icon" aria-hidden="true">
@@ -158,6 +180,7 @@
                                 accept=".pdf,.txt,.csv,.jpg,.jpeg,.png"
                                 multiple
                                 data-file-preview="price-lists-list"
+                                data-pill-class="file-pill-price"
                             >
                             <div class="dropzone-prompt">
                                 <span class="dropzone-icon" aria-hidden="true">
@@ -186,6 +209,7 @@
                                 accept=".jpg,.jpeg,.png,.webp,image/jpeg,image/png,image/webp"
                                 multiple
                                 data-file-preview="photos-list"
+                                data-pill-class="file-pill-photo"
                             >
                             <div class="dropzone-prompt">
                                 <span class="dropzone-icon" aria-hidden="true">
@@ -272,7 +296,7 @@
 
                     Array.from(accumulated.files).forEach(function (file, index) {
                         const pill = document.createElement('li');
-                        pill.className = 'file-pill';
+                        pill.className = 'file-pill ' + (input.dataset.pillClass || '');
 
                         const nameSpan = document.createElement('span');
                         nameSpan.className = 'file-pill-name';

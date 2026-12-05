@@ -34,9 +34,16 @@
         || ! empty($contactSocials);
 
     $ctaTarget = $hasContact ? '#contact' : ($hasServices ? '#services' : null);
+
+    $themeKey = is_array($business->verified_data) ? ($business->verified_data['theme_color'] ?? 'sky') : 'sky';
+    $palette = \App\Models\Business::themePalette($themeKey);
 @endphp
 
-<div class="gen-site">
+<div
+    class="gen-site"
+    data-theme="{{ $themeKey }}"
+    style="--site-accent: {{ $palette['accent'] }}; --site-accent-hover: {{ $palette['hover'] }}; --site-tint: {{ $palette['tint'] }}; --site-tint-border: {{ $palette['border'] }};"
+>
     <header class="gen-nav {{ $isEditable ? '' : 'gen-nav-sticky' }}">
         <div class="gen-container gen-nav-inner">
             <div class="gen-brand">
